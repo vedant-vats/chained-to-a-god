@@ -1,5 +1,5 @@
 // Drawing, input and the frame loop. All game rules live in game.js.
-import { ARENA_W, ARENA_H, BODY_RADIUS, ROPE_LENGTH, STEP } from './config.js';
+import { ARENA_W, ARENA_H, BODY_RADIUS, ROPE_LENGTH, STEP, ROUND_TIME } from './config.js';
 import { ropeLength } from './rope.js';
 import { isBracing, makeStepper } from './physics.js';
 import { createCampaign, nextRound, stepRound } from './game.js';
@@ -20,7 +20,9 @@ function pressR() {
 const keys = new Set();
 let bracePressed = false;
 addEventListener('keydown', e => {
-  if (e.code === 'Space') { if (!e.repeat) bracePressed = true; e.preventDefault(); }
+  if (e.code === 'Space') { if (!e.repeat) bracePressed = true; }
+  // stop the page (e.g. itch.io around the game) scrolling while you play
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.code === 'KeyR' && !e.repeat) pressR();
   keys.add(e.code);
 });
@@ -44,7 +46,7 @@ function step() {
   bracePressed = false;
 }
 
-const MESSAGES = { win: 'Round won!', lose: 'You got dragged in', draw: 'Draw' };
+const MESSAGES = { win: 'Round won!', lose: 'You got dragged in', draw: 'Draw: time ran out' };
 const NEXT = { win: 'press R for the next round', lose: 'press R to retry', draw: 'press R to retry' };
 
 function draw() {
@@ -72,6 +74,7 @@ function draw() {
   ctx.fillText('WASD move   Space brace   R restart   Drag the red enemy into a pit', 12, 22);
   ctx.textAlign = 'right';
   ctx.fillText(`Round ${run.index + 1} / 5`, ARENA_W - 12, 22);
+  ctx.fillText(`${Math.max(0, Math.ceil(ROUND_TIME - round.time))}s`, ARENA_W - 12, ARENA_H - 12);
   ctx.textAlign = 'left';
   const cd = isBracing(player) ? 'BRACING' : player.braceCd > 0 ? `brace in ${player.braceCd.toFixed(1)}s` : 'brace ready';
   ctx.fillText(cd, 12, ARENA_H - 12);

@@ -98,3 +98,13 @@ test('in every round the enemy beats a player who stands still', () => {
     assert.equal(r.result, 'lose', `round ${i + 1}`);
   });
 });
+
+import { ROUND_TIME } from '../src/config.js';
+
+test('a round with no result ends in a draw after ROUND_TIME', () => {
+  const r = createRound(def());
+  const steps = Math.ceil(ROUND_TIME * 60) + 2;
+  for (let i = 0; i < steps && !r.result; i++) stepRound(r, still, { x: 0, y: 0 }, false);
+  assert.equal(r.result, 'draw');
+  assert.ok(r.time >= ROUND_TIME - 1e-6);
+});

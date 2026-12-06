@@ -1,13 +1,12 @@
 // Enemy brain: a small utility AI.
-// 1. Pick a goal spot: somewhere that, with the rope tight, drags the player
-//    into a hazard (straight across it, or round a pillar if the enemy is smart).
-// 2. Each step, look at 16 spots around itself and walk toward the one that
-//    gets closest to the goal without going near a hazard.
+// 1. Pick a goal spot past a hazard, on the far side from the player, so the
+//    rope drags the player ACROSS the hazard. Re-aimed every step, sticky to one
+//    hazard. Smart enemies only pick spots where the rope line misses pillars.
+// 2. Walk there with grid path finding (A*) round hazards and pillars.
+// 3. Brace when the rope is dragging the enemy toward a nearby hazard.
 import { ROPE_LENGTH, ARENA_W, ARENA_H, BODY_RADIUS } from './config.js';
 import { ropeEndPull } from './rope.js';
 
-const RING = 60;           // how far ahead it looks each step
-const SAMPLES = 16;
 const DANGER_DIST = 25;    // keep this far from hazard edges
 const BRACE_DIST = 80;     // brace when dragged toward a hazard this close
 

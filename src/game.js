@@ -1,5 +1,5 @@
 // One round: player vs enemy on one layout. Pure logic, no drawing.
-import { ROPE_SEGMENTS, ROPE_ITERATIONS, STEP, ROUNDS } from './config.js';
+import { ROPE_SEGMENTS, ROPE_ITERATIONS, STEP, ROUNDS, ROUND_TIME } from './config.js';
 import { createRope, stepRope } from './rope.js';
 import {
   createBody, moveBody, tryBrace, tickBrace, applyRopePull,
@@ -36,6 +36,7 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP) {
   if (pIn && eIn) round.result = 'draw';
   else if (pIn) round.result = 'lose';
   else if (eIn) round.result = 'win';
+  else if (round.time >= ROUND_TIME - 1e-9) round.result = 'draw';
 }
 
 function settle({ player, enemy, def }) {

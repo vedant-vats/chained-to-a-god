@@ -16,6 +16,8 @@ export const BRACE_TIME = 1.0;       // seconds
 export const BRACE_COOLDOWN = 2.0;   // seconds, counted after the brace ends
 export const BRACE_SPEED_MULT = 0.4;
 
+export const ROUND_TIME = 45;      // seconds; no result by then = draw
+
 export const STEP = 1 / 60;
 export const MAX_STEPS = 4;
 
