@@ -25,7 +25,7 @@ test('first pickup spawns at PICKUP_FIRST on a safe spot', () => {
   run(r, 0.2);
   const p = r.pickup;
   assert.ok(p && ['reel', 'swap', 'stake'].includes(p.kind));
-  assert.ok(p.x >= 50 && p.y >= 50 && p.x <= ARENA_W - 50 && p.y <= ARENA_H - 50);
+  assert.ok(p.x >= 50 && p.y >= 100 && p.x <= ARENA_W - 50 && p.y <= ARENA_H - 50);
   for (const h of r.def.hazards) assert.ok(Math.hypot(p.x - h.x, p.y - h.y) >= h.r + 50);
   for (const c of r.def.pillars) assert.ok(Math.hypot(p.x - c.x, p.y - c.y) >= c.r + 50);
   for (const b of [r.player, r.enemy]) assert.ok(Math.hypot(p.x - b.x, p.y - b.y) >= 80);

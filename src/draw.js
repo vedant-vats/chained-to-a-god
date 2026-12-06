@@ -14,6 +14,40 @@ export const GREEK = {
 };
 const FONT = '"Cinzel", "Trajan Pro", Georgia, serif';
 
+// One look per god. Anything not listed falls back to GREEK.
+// pitKind: spikes | liquid | lava | chasm   ambient: leaves | wind | motes | embers | ash | mist | dust | fireflies | rain
+export const THEMES = {
+  vineyard: { field: '#2a1f2a', grainRGB: '230,200,220', pitRim: '#5b2a4a', pit: '#1a0a14', liquid: '#6a2250', pitKind: 'liquid',
+    col: '#b7a07a', colWorn: '#a98c68', flute: '#8a7656', deco: 'vines', decoColor: '#5f7a3a',
+    ambient: 'leaves', ambientColor: ['#6f8a3a', '#7a2f5a'], enemy: { body: '#8c3b6e', shield: '#5a2a4a', crest: '#cfa65a' } },
+  road: { field: '#23262b', grainRGB: '220,225,235', pitRim: '#4a4f58', pit: '#07080a', pitKind: 'chasm',
+    col: '#c9c4b8', colWorn: '#b5ae9f', flute: '#9a958a', ambient: 'wind', ambientColor: ['rgba(230,235,245,0.35)'],
+    enemy: { body: '#d9b35a', shield: '#6a7d9a', crest: '#f4f0e6' } },
+  sun: { field: '#2e2516', grainRGB: '255,225,160', pitRim: '#a8813a', pit: '#120d05', spike: '#d9b45a', pitKind: 'spikes',
+    col: '#e6cf8f', colWorn: '#d6b97a', flute: '#b39a5a', ambient: 'motes', ambientColor: ['rgba(255,215,120,0.6)'],
+    enemy: { body: '#e8b84a', shield: '#c4654a', crest: '#fff2c0' } },
+  forge: { field: '#1f1a18', grainRGB: '255,170,120', pitRim: '#6b2a14', pit: '#8a1d05', liquid: '#ff7a1a', pitKind: 'lava',
+    col: '#5a5550', colWorn: '#6a5a50', flute: '#3d3a37', ambient: 'embers', ambientColor: ['#ff9a3a', '#ffcf6a'],
+    enemy: { body: '#6b5a4a', shield: '#8a3a28', crest: '#ff9a3a' } },
+  war: { field: '#2a1715', grainRGB: '240,190,170', pitRim: '#6b2a20', pit: '#0e0606', spike: '#c4b8a8', pitKind: 'spikes',
+    col: '#a87a3a', colWorn: '#97693a', flute: '#7a5428', deco: 'shield', decoColor: '#5a3a1a',
+    ambient: 'ash', ambientColor: ['rgba(180,170,160,0.5)'], enemy: { body: '#9e2a1e', shield: '#c9a23a', crest: '#e8d6b5' } },
+  cave: { field: '#1a2020', grainRGB: '190,230,210', pitRim: '#3a4a44', pit: '#050807', spike: '#6a8a7a', pitKind: 'spikes',
+    col: '#9aa39e', colWorn: '#8a928d', flute: '#6e7772', deco: 'statue', decoColor: '#6e7772',
+    ambient: 'motes', ambientColor: ['rgba(150,220,180,0.55)'], enemy: { body: '#b8925a', shield: '#d6c9a0', crest: '#5f86ad' } },
+  cliff: { field: '#262320', grainRGB: '230,215,195', pitRim: '#4a4038', pit: '#050403', pitKind: 'chasm',
+    col: '#7a6a5a', colWorn: '#6e5f50', flute: '#5a4c40', deco: 'chains', decoColor: '#b0a090',
+    ambient: 'dust', ambientColor: ['rgba(210,190,160,0.45)'], enemy: { body: '#a0703c', shield: '#5a4a3a', crest: '#e8d6b5' } },
+  swamp: { field: '#1c221a', grainRGB: '200,230,180', pitRim: '#3a4a2a', pit: '#0a1208', liquid: '#2f4a22', pitKind: 'liquid',
+    col: '#7a8a5a', colWorn: '#6a7a4e', flute: '#56653f', deco: 'vines', decoColor: '#3d5a2a',
+    ambient: 'fireflies', ambientColor: ['#d6f06a'], enemy: { body: '#c48a4a', shield: '#6a4a2a', crest: '#e8d6b5' } },
+  storm: { field: '#161a26', grainRGB: '200,215,255', pitRim: '#4a5a7a', pit: '#05070d', pitKind: 'chasm',
+    col: '#cfd6e6', colWorn: '#b9c1d3', flute: '#98a2b8', ambient: 'rain', ambientColor: ['rgba(180,200,240,0.45)'],
+    enemy: { body: '#d8b24a', shield: '#4a5a8a', crest: '#ffffff' } },
+};
+// current look, set at the start of every frame
+let T = GREEK;
+
 // ---------- small hand-drawn helpers ----------
 function seeded(seed) {
   seed = Math.abs(Math.floor(seed)) % 2147483646 + 1;
@@ -66,22 +100,22 @@ function meander(ctx, x, y, n, color) {
 }
 
 // ---------- background (drawn once) ----------
-let field = null;
-function background() {
-  if (field || typeof document === 'undefined') return field;
+const fields = {};
+function background(key) {
+  if (fields[key] || typeof document === 'undefined') return fields[key] ?? null;
   const c = document.createElement('canvas');
   c.width = ARENA_W; c.height = ARENA_H;
   const g = c.getContext('2d');
-  g.fillStyle = GREEK.field; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = T.field; g.fillRect(0, 0, c.width, c.height);
   const rand = seeded(21);
   for (let i = 0; i < 4200; i++) {
-    g.fillStyle = `rgba(${GREEK.grainRGB},${0.012 + rand() * 0.035})`;
+    g.fillStyle = `rgba(${T.grainRGB},${0.012 + rand() * 0.035})`;
     g.fillRect(rand() * c.width, rand() * c.height, 1 + rand() * 1.5, 1 + rand() * 1.5);
   }
   g.lineWidth = 0.6;
   for (let i = 0; i < 90; i++) {
     const x = rand() * c.width, y = rand() * c.height, a = rand() * Math.PI, l = 8 + rand() * 26;
-    g.strokeStyle = `rgba(${GREEK.grainRGB},${0.03 + rand() * 0.04})`;
+    g.strokeStyle = `rgba(${T.grainRGB},${0.03 + rand() * 0.04})`;
     g.beginPath(); g.moveTo(x, y);
     g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + rand() * 4, y + Math.sin(a) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l);
     g.stroke();
@@ -89,22 +123,137 @@ function background() {
   const v = g.createRadialGradient(c.width / 2, c.height / 2, c.height * 0.3, c.width / 2, c.height / 2, c.width * 0.62);
   v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.28)');
   g.fillStyle = v; g.fillRect(0, 0, c.width, c.height);
-  field = c;
+  fields[key] = c;
   return c;
 }
 
 // ---------- world ----------
-function drawPit(ctx, p, i) {
+function drawPit(ctx, p, t) {
   const s = seedOf(p.x, p.y);
-  blob(ctx, p.x, p.y, p.r + 5, s + 1); ctx.fillStyle = GREEK.pitRim; ctx.fill();
-  blob(ctx, p.x, p.y, p.r, s + 2, 0.06); ctx.fillStyle = GREEK.pit; ctx.fill();
+  const swell = p.baseR ? p.r / p.baseR : 1; // breathing pits glow as they grow
+  blob(ctx, p.x, p.y, p.r + 5, s + 1); ctx.fillStyle = T.pitRim; ctx.fill();
+  blob(ctx, p.x, p.y, p.r, s + 2, 0.06); ctx.fillStyle = T.pit; ctx.fill();
   const r = seeded(s + 3);
-  ctx.fillStyle = GREEK.spike;
-  for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * Math.PI * 2 + r() * 0.2, d = p.r * (0.15 + r() * 0.6);
-    const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
-    ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x - 3.5, y + 4); ctx.lineTo(x + 3.5, y + 4); ctx.closePath(); ctx.fill();
+  const kind = T.pitKind ?? 'spikes';
+  if (kind === 'spikes') {
+    ctx.fillStyle = T.spike;
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2 + r() * 0.2, d = p.r * (0.15 + r() * 0.6);
+      const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
+      ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x - 3.5, y + 4); ctx.lineTo(x + 3.5, y + 4); ctx.closePath(); ctx.fill();
+    }
+  } else if (kind === 'liquid' || kind === 'lava') {
+    // a vat of wine, swamp water or lava: inner pool with slow ripples
+    blob(ctx, p.x, p.y, p.r * 0.86, s + 4, 0.05); ctx.fillStyle = T.liquid; ctx.fill();
+    ctx.strokeStyle = kind === 'lava' ? 'rgba(255,220,140,0.55)' : 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5;
+    for (let k = 0; k < 3; k++) {
+      const rr = p.r * 0.86 * (((t * 0.25 + k / 3) % 1));
+      ctx.beginPath(); ctx.arc(p.x + Math.sin(k * 2.1) * 6, p.y + Math.cos(k * 1.7) * 6, rr, 0, Math.PI * 2); ctx.stroke();
+    }
+  } else if (kind === 'chasm') {
+    // a drop into nothing: depth rings
+    for (let k = 1; k <= 3; k++) { ctx.strokeStyle = `rgba(255,255,255,${0.06 * k})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1 - k * 0.22), 0, Math.PI * 2); ctx.stroke(); }
   }
+  if (swell > 1.02) {
+    ctx.strokeStyle = kind === 'lava' ? `rgba(255,140,40,${(swell - 1) * 2.2})` : `rgba(200,255,150,${(swell - 1) * 2})`;
+    ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 7, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+
+// little touches that make a column belong to its god
+function columnDeco(ctx, c) {
+  const s = seedOf(c.x, c.y), r = seeded(s + 20);
+  if (T.deco === 'vines') {
+    ctx.strokeStyle = T.decoColor; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let k = 0; k <= 24; k++) { const a = (k / 24) * Math.PI * 3.2, rr = c.r * (0.45 + 0.5 * (k / 24)); const px = c.x + Math.cos(a) * rr, py = c.y + Math.sin(a) * rr; k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    ctx.stroke();
+    ctx.fillStyle = T.decoColor;
+    for (let k = 0; k < 5; k++) { const a = r() * 6.28; blob(ctx, c.x + Math.cos(a) * c.r * 0.9, c.y + Math.sin(a) * c.r * 0.9, 4, s + 30 + k, 0.3); ctx.fill(); }
+  } else if (T.deco === 'shield') {
+    ring(ctx, c.x, c.y, c.r * 0.35, s + 21, T.decoColor, 3);
+    ctx.fillStyle = T.decoColor; ctx.beginPath(); ctx.arc(c.x, c.y, 4, 0, Math.PI * 2); ctx.fill();
+  } else if (T.deco === 'statue') {
+    // a stone face looking up: two eyes and a mouth
+    ctx.fillStyle = T.decoColor;
+    ctx.beginPath(); ctx.arc(c.x - 6, c.y - 4, 2.5, 0, 6.28); ctx.arc(c.x + 6, c.y - 4, 2.5, 0, 6.28); ctx.fill();
+    stroke(ctx, c.x - 5, c.y + 7, c.x + 5, c.y + 7, 1.5, T.decoColor);
+  } else if (T.deco === 'chains') {
+    ctx.strokeStyle = T.decoColor; ctx.lineWidth = 2;
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.28; ctx.beginPath(); ctx.ellipse(c.x + Math.cos(a) * c.r * 0.8, c.y + Math.sin(a) * c.r * 0.8, 5, 2.6, a + 1.57, 0, 6.28); ctx.stroke(); }
+  }
+}
+
+// weather and life in the air, drawn without state from the clock
+function ambient(ctx, t) {
+  const kind = T.ambient; if (!kind) return;
+  const cols = T.ambientColor, rand = seeded(77);
+  const n = kind === 'rain' ? 90 : kind === 'wind' ? 26 : 40;
+  for (let i = 0; i < n; i++) {
+    const sx = rand() * ARENA_W, sy = rand() * ARENA_H, sp = 0.5 + rand(), ph = rand() * 6.28;
+    ctx.fillStyle = ctx.strokeStyle = cols[i % cols.length];
+    const wrap = (v, m) => ((v % m) + m) % m;
+    if (kind === 'leaves') {
+      const x = wrap(sx + Math.sin(t * 0.8 + ph) * 30 + t * 12 * sp, ARENA_W), y = wrap(sy + t * 22 * sp, ARENA_H);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(t * sp + ph); ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.ellipse(0, 0, 4, 2, 0, 0, 6.28); ctx.fill(); ctx.restore();
+    } else if (kind === 'wind') {
+      const x = wrap(sx + t * 260 * sp, ARENA_W + 200) - 100, y = sy;
+      ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 40 * sp, y + 2); ctx.stroke();
+    } else if (kind === 'motes' || kind === 'embers' || kind === 'fireflies') {
+      const up = kind === 'embers' ? 40 : 10;
+      const x = wrap(sx + Math.sin(t * sp + ph) * 14, ARENA_W), y = wrap(sy - t * up * sp, ARENA_H);
+      ctx.globalAlpha = kind === 'fireflies' ? 0.3 + 0.7 * Math.abs(Math.sin(t * 2 * sp + ph)) : 0.7;
+      ctx.beginPath(); ctx.arc(x, y, kind === 'embers' ? 1.8 : 1.5, 0, 6.28); ctx.fill(); ctx.globalAlpha = 1;
+    } else if (kind === 'ash' || kind === 'dust') {
+      const x = wrap(sx + t * (kind === 'dust' ? 30 : 8) * sp, ARENA_W), y = wrap(sy + t * (kind === 'ash' ? 14 : 4) * sp, ARENA_H);
+      ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 6.28); ctx.fill();
+    } else if (kind === 'mist') {
+      const x = wrap(sx + t * 6 * sp, ARENA_W), y = sy + Math.sin(t * 0.5 + ph) * 10;
+      ctx.globalAlpha = 0.08; blob(ctx, x, y, 10 + 6 * sp, i + 300, 0.4); ctx.fill(); ctx.globalAlpha = 1;
+    } else if (kind === 'rain') {
+      const x = wrap(sx - t * 120 * sp, ARENA_W), y = wrap(sy + t * 520 * sp, ARENA_H);
+      ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 12); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// warnings for the arena twists: gust arrows, lightning marks
+function drawTwists(ctx, round, t) {
+  const g = round.gust;
+  if (g && (g.phase === 'warn' || g.phase === 'blow')) {
+    const a = Math.atan2(g.dy, g.dx);
+    ctx.save(); ctx.globalAlpha = g.phase === 'warn' ? 0.35 + 0.35 * Math.abs(Math.sin(t * 12)) : 0.55;
+    for (let i = 0; i < 12; i++) {
+      const x = 80 + (i % 4) * 260 + (g.phase === 'blow' ? (t * 300) % 260 : 0), y = 90 + Math.floor(i / 4) * 180;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+      stroke(ctx, -24, 0, 24, 0, 2.5, GREEK.cream); stroke(ctx, 24, 0, 10, -10, 2, GREEK.cream); stroke(ctx, 24, 0, 10, 10, 2, GREEK.cream);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  const b = round.bolt;
+  if (b && b.phase === 'warn') {
+    const k = 1 - b.t / 1;
+    ctx.save();
+    ctx.globalAlpha = 0.25 + 0.5 * k;
+    ctx.fillStyle = 'rgba(150,190,255,0.25)';
+    ctx.beginPath(); ctx.arc(b.x, b.y, 70, 0, Math.PI * 2); ctx.fill();
+    ctx.setLineDash([8, 6]); ctx.lineDashOffset = -t * 40;
+    ctx.strokeStyle = '#cfe0ff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.x, b.y, 70 * (1 - 0.15 * k), 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// a bolt from the sky, drawn for a moment after a strike
+export function drawBolt(ctx, x, y, alpha) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.strokeStyle = '#eaf2ff'; ctx.lineWidth = 4; ctx.lineJoin = 'bevel';
+  ctx.beginPath(); let px = x + 40, py = 0; ctx.moveTo(px, py);
+  const r = seeded(Math.round(x + y));
+  while (py < y) { px += (r() - 0.5) * 50; py += 40 + r() * 30; ctx.lineTo(Math.min(px, x + 60), Math.min(py, y)); }
+  ctx.lineTo(x, y); ctx.stroke();
+  ctx.restore();
 }
 
 function drawColumn(ctx, c, shakeT) {
@@ -114,9 +263,9 @@ function drawColumn(ctx, c, shakeT) {
   const jx = w > 0.5 ? Math.sin(shakeT * 60 + s) * w * 1.2 : 0;
   const x = c.x + jx, y = c.y;
   blob(ctx, x + 5, y + 7, c.r, s + 1, 0.05); ctx.fillStyle = GREEK.shadow; ctx.fill();
-  blob(ctx, x, y, c.r, s + 2, 0.04); ctx.fillStyle = w > 0 ? GREEK.colWorn : GREEK.col; ctx.fill();
+  blob(ctx, x, y, c.r, s + 2, 0.04); ctx.fillStyle = w > 0 ? T.colWorn : T.col; ctx.fill();
   ring(ctx, x, y, c.r, s + 3, GREEK.line, 1.8);
-  ctx.strokeStyle = GREEK.flute; ctx.lineWidth = 1;
+  ctx.strokeStyle = T.flute; ctx.lineWidth = 1;
   for (let k = 0; k < 20; k++) {
     const a = (k / 20) * Math.PI * 2;
     ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * c.r * 0.62, y + Math.sin(a) * c.r * 0.62);
@@ -126,7 +275,7 @@ function drawColumn(ctx, c, shakeT) {
   if (w > 0) {
     // chips bitten out of the edge, then cracks that grow with wear
     const r = seeded(s + 5);
-    ctx.fillStyle = GREEK.field;
+    ctx.fillStyle = T.field;
     const chips = Math.ceil(w * 4);
     for (let k = 0; k < chips; k++) {
       const a = r() * Math.PI * 2;
@@ -209,7 +358,7 @@ export function drawAmphora(ctx, kind, x, y, t = 0, size = 1) {
   ctx.strokeStyle = GREEK.cream; ctx.lineWidth = 2.2;
   ctx.beginPath(); ctx.arc(-9, -6, 5, 1.4, 4.4); ctx.stroke();
   ctx.beginPath(); ctx.arc(9, -6, 5, -1.3, 1.6); ctx.stroke();
-  drawMark(ctx, kind, 0, 3, 7, GREEK.field);
+  drawMark(ctx, kind, 0, 3, 7, T.field);
   ctx.restore();
 }
 
@@ -251,7 +400,7 @@ function heldToken(ctx, b, kind) {
   const x = b.x, y = b.y - BODY_RADIUS - 16;
   blob(ctx, x, y, 10, 31, 0.05); ctx.fillStyle = GREEK.cream; ctx.fill();
   ring(ctx, x, y, 10, 32, GREEK.line, 1.2);
-  drawMark(ctx, kind, x, y, 6, GREEK.field);
+  drawMark(ctx, kind, x, y, 6, T.field);
 }
 
 // ---------- HUD ----------
@@ -260,7 +409,7 @@ const NAMES = { reel: 'REEL', swap: 'SWAP', stake: 'STAKE' };
 const WHAT = { reel: 'yank the chain in', swap: 'trade places', stake: 'plant a column' };
 
 function hud(ctx, run, round) {
-  write(ctx, `ROUND ${ROMAN[run.index]}`, 26, 36, 20, GREEK.text, 'left', 5);
+  write(ctx, `${ROMAN[run.index]}  ·  ${round.def.god ?? ''}`, 26, 36, 20, GREEK.text, 'left', 5);
   meander(ctx, 28, 56, 8, GREEK.text);
   const secs = Math.max(0, Math.ceil(ROUND_TIME - round.time));
   write(ctx, String(secs), ARENA_W - 30, 42, 34, secs <= 10 ? GREEK.clayRed : GREEK.text, 'right');
@@ -283,6 +432,38 @@ function hud(ctx, run, round) {
   write(ctx, dash, 26, ARENA_H - 46, 13, p.dashCd > 0 ? GREEK.textSoft : GREEK.text, 'left', 2);
 }
 
+// Round intro: the god's name and what this arena does, then FIGHT
+export function roundIntro(ctx, run, round) {
+  const t = round.time;
+  if (t > 2.6 || round.result) return;
+  const a = t < 2 ? 1 : 1 - (t - 2) / 0.6;
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(14,10,8,0.55)'; ctx.fillRect(0, ARENA_H / 2 - 70, ARENA_W, 140);
+  write(ctx, `ROUND ${ROMAN[run.index]}`, ARENA_W / 2, ARENA_H / 2 - 40, 16, GREEK.textSoft, 'center', 6);
+  write(ctx, round.def.god ?? '', ARENA_W / 2, ARENA_H / 2, 44, GREEK.text, 'center', 8);
+  meander(ctx, ARENA_W / 2 - 63, ARENA_H / 2 + 26, 10, GREEK.gold);
+  write(ctx, round.def.hint ?? '', ARENA_W / 2, ARENA_H / 2 + 52, 15, GREEK.cream, 'center', 2);
+  ctx.restore();
+}
+
+// Round 1 only: show what to do (arrow from the enemy to the nearest pit)
+export function tutorial(ctx, run, round) {
+  if (run.index !== 0 || round.result || round.time < 2.6 || round.time > 9) return;
+  const { enemy, def } = round;
+  const pit = def.hazards.reduce((a, b) => Math.hypot(b.x - enemy.x, b.y - enemy.y) < Math.hypot(a.x - enemy.x, a.y - enemy.y) ? b : a);
+  const a = Math.atan2(pit.y - enemy.y, pit.x - enemy.x), d = Math.hypot(pit.x - enemy.x, pit.y - enemy.y) - pit.r - 10;
+  const pulse = 0.6 + 0.4 * Math.abs(Math.sin(round.time * 5));
+  ctx.save(); ctx.globalAlpha = pulse; ctx.setLineDash([12, 8]);
+  ctx.strokeStyle = GREEK.gold; ctx.lineWidth = 3;
+  const ex = enemy.x + Math.cos(a) * 28, ey = enemy.y + Math.sin(a) * 28, tx = enemy.x + Math.cos(a) * d, ty = enemy.y + Math.sin(a) * d;
+  ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
+  stroke(ctx, tx, ty, tx - Math.cos(a - 0.5) * 16, ty - Math.sin(a - 0.5) * 16, 2.5, GREEK.gold);
+  stroke(ctx, tx, ty, tx - Math.cos(a + 0.5) * 16, ty - Math.sin(a + 0.5) * 16, 2.5, GREEK.gold);
+  ctx.restore();
+  ctx.fillStyle = 'rgba(14,10,8,0.6)'; ctx.fillRect(0, ARENA_H - 92, ARENA_W, 34);
+  write(ctx, `walk away to pull the chain  ·  drag ${round.def.god} into a pit`, ARENA_W / 2, ARENA_H - 75, 15, GREEK.text, 'center', 2);
+}
+
 export function banner(ctx, title, sub) {
   ctx.fillStyle = 'rgba(14,10,8,0.72)';
   ctx.fillRect(0, ARENA_H / 2 - 56, ARENA_W, 112);
@@ -296,14 +477,16 @@ export function banner(ctx, title, sub) {
 export function render(ctx, run, fx) {
   const round = run.round;
   const { def, player, enemy, rope } = round;
+  T = { ...GREEK, ...(THEMES[def.theme] ?? {}) };
   ctx.save();
   ctx.clearRect(0, 0, ARENA_W, ARENA_H);
   ctx.translate(fx.shakeX, fx.shakeY);
-  const bg = background();
-  if (bg) ctx.drawImage(bg, 0, 0); else { ctx.fillStyle = GREEK.field; ctx.fillRect(0, 0, ARENA_W, ARENA_H); }
+  const bg = background(def.theme ?? 'greek');
+  if (bg) ctx.drawImage(bg, 0, 0); else { ctx.fillStyle = T.field; ctx.fillRect(0, 0, ARENA_W, ARENA_H); }
 
-  def.hazards.forEach((h, i) => drawPit(ctx, h, i));
-  for (const c of def.pillars) drawColumn(ctx, c, fx.t);
+  def.hazards.forEach(h => drawPit(ctx, h, fx.t));
+  for (const c of def.pillars) { drawColumn(ctx, c, fx.t); columnDeco(ctx, c); }
+  drawTwists(ctx, round, fx.t);
   if (round.pickup) drawPickup(ctx, round.pickup, fx.t);
 
   drawChain(ctx, rope, round.tight ? 1 : 0);
@@ -312,10 +495,12 @@ export function render(ctx, run, fx) {
   const fall = fx.fall;
   const scaleOf = who => (fall && (fall.who === who || fall.who === 'both') ? Math.max(0.05, 1 - fall.t / 0.8) : 1);
   drawChargeTell(ctx, round, fx.t);
-  drawFighter(ctx, enemy, player, ENEMY_LOOK, 5, scaleOf('enemy'));
+  drawFighter(ctx, enemy, player, T.enemy ?? ENEMY_LOOK, 5, scaleOf('enemy'));
   drawFighter(ctx, player, enemy, PLAYER_LOOK, 3, scaleOf('player'));
   if (enemy.item && !round.result) heldToken(ctx, enemy, enemy.item);
 
+  ambient(ctx, fx.t);
+  if (fx.bolt && fx.bolt.t < 0.25) drawBolt(ctx, fx.bolt.x, fx.bolt.y, 1 - fx.bolt.t / 0.25);
   for (const p of fx.particles) {
     ctx.globalAlpha = Math.max(0, p.life / p.max);
     ctx.fillStyle = p.color;

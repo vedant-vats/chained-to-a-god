@@ -4,7 +4,7 @@ import { ARENA_W, ARENA_H, STEP, ROUNDS } from './config.js';
 import { makeStepper } from './physics.js';
 import { createCampaign, nextRound, stepRound } from './game.js';
 import { chooseEnemyMove } from './enemy.js';
-import { render, banner, GREEK } from './draw.js';
+import { render, banner, roundIntro, tutorial, GREEK } from './draw.js';
 import { sfx, toggleMute, unlockAudio } from './sound.js';
 
 const canvas = document.getElementById('game');
@@ -19,7 +19,7 @@ function pressR() {
   nextRound(run);
   resetFx();
 }
-function resetFx() { fx.shake = 0; fx.particles = []; fx.fall = null; fx.freeze = 0; }
+function resetFx() { fx.shake = 0; fx.particles = []; fx.fall = null; fx.freeze = 0; fx.bolt = null; fx.flash = 0; }
 
 const keys = new Set();
 let bracePressed = false, usePressed = false, dashPressed = false;
@@ -79,6 +79,13 @@ function handle(ev) {
       fx.shake = 12; fx.freeze = 0.08; dust(ev.x, ev.y, 22, GREEK.spike, 180);
       sfx('whoosh'); sfx('clang');
       break;
+    case 'gustWarn': sfx('gustWarn'); break;
+    case 'gust': sfx('whoosh'); break;
+    case 'boltWarn': sfx('crackle'); break;
+    case 'bolt':
+      fx.bolt = { x: ev.x, y: ev.y, t: 0 }; fx.flash = 1; fx.shake = 14; fx.freeze = 0.06;
+      dust(ev.x, ev.y, 30, '#cfe0ff', 220); sfx('thunder');
+      break;
     case 'fall':
       fx.fall = { who: ev.who, t: 0 };
       fx.shake = 14; fx.freeze = 0.14; dust(ev.x, ev.y, 40, GREEK.spike, 200);
@@ -107,6 +114,8 @@ function step() {
 
   fx.t += STEP;
   if (fx.fall) fx.fall.t += STEP;
+  if (fx.bolt) fx.bolt.t += STEP;
+  fx.flash = Math.max(0, (fx.flash ?? 0) - STEP * 4);
   fx.shake *= 0.86;
   fx.shakeX = (Math.random() - 0.5) * fx.shake;
   fx.shakeY = (Math.random() - 0.5) * fx.shake;
@@ -120,16 +129,9 @@ const NEXT = { win: 'press R for the next round', lose: 'press R to retry', draw
 function draw() {
   render(ctx, run, fx);
   const round = run.round;
-  // short FIGHT flash at the start of every round
-  if (round.time < 0.9 && !round.result) {
-    const a = 1 - round.time / 0.9;
-    ctx.save(); ctx.globalAlpha = a;
-    ctx.font = `600 ${64 + 30 * (1 - a)}px "Cinzel", Georgia, serif`;
-    ctx.fillStyle = GREEK.cream; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '10px';
-    ctx.fillText('FIGHT', ARENA_W / 2, ARENA_H / 2);
-    ctx.restore();
-  }
+  roundIntro(ctx, run, round);
+  tutorial(ctx, run, round);
+  if (fx.flash > 0) { ctx.fillStyle = `rgba(230,240,255,${fx.flash * 0.45})`; ctx.fillRect(0, 0, ARENA_W, ARENA_H); }
   // let the fall play before the banner
   const ready = round.result && (!fx.fall || fx.fall.t > 0.8);
   if (run.finished) banner(ctx, 'CHAMPION', 'all five rounds won  ·  press R to play again');

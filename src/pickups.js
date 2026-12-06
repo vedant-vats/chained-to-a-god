@@ -5,7 +5,7 @@ import {
   REEL_TIME, STAKE_R,
 } from './config.js';
 
-const MARGIN = 50, CLEAR = 50, FROM_BODY = 80, REACH = BODY_RADIUS + 14;
+const MARGIN = 50, TOP = 100, CLEAR = 50, FROM_BODY = 80, REACH = BODY_RADIUS + 14; // TOP keeps clear of the round name
 
 export function initPickups(round, seed) {
   round.pickup = null;
@@ -17,7 +17,7 @@ export function initPickups(round, seed) {
 function safeSpot(round) {
   const { def, player, enemy, rand } = round;
   for (let i = 0; i < 40; i++) {
-    const p = { x: MARGIN + rand() * (ARENA_W - 2 * MARGIN), y: MARGIN + rand() * (ARENA_H - 2 * MARGIN) };
+    const p = { x: MARGIN + rand() * (ARENA_W - 2 * MARGIN), y: TOP + rand() * (ARENA_H - TOP - MARGIN) };
     const ok = def.hazards.every(h => Math.hypot(p.x - h.x, p.y - h.y) >= h.r + CLEAR) &&
       def.pillars.every(c => Math.hypot(p.x - c.x, p.y - c.y) >= c.r + CLEAR) &&
       [player, enemy].every(b => Math.hypot(p.x - b.x, p.y - b.y) >= FROM_BODY);

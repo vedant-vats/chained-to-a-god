@@ -77,6 +77,9 @@ const SOUNDS = {
   },
   // war drum: two low hits, the Charge tell
   warn: () => { tone(80, 0.25, { vol: 0.5, bend: 0.6 }); tone(80, 0.25, { vol: 0.5, bend: 0.6, at: 0.18 }); noise(0.1, { freq: 200, vol: 0.2, type: 'lowpass' }); },
+  gustWarn: () => noise(0.9, { freq: 300, sweep: 2, q: 0.7, vol: 0.12, attack: 0.5 }),
+  crackle: () => { for (let i = 0; i < 6; i++) noise(0.05, { freq: 3000, q: 0.8, vol: 0.12, at: i * 0.13 }); },
+  thunder: () => { noise(0.12, { freq: 2500, q: 0.5, vol: 0.5 }); noise(1.6, { freq: 160, q: 0.4, vol: 0.55, type: 'lowpass', at: 0.05, sweep: 0.5 }); tone(50, 1.2, { vol: 0.4, at: 0.05, bend: 0.7 }); },
   horn: () => { tone(110, 1.2, { type: 'sawtooth', vol: 0.08, attack: 0.15, bend: 0.94 }); tone(165, 1.0, { type: 'sawtooth', vol: 0.04, attack: 0.15, bend: 0.94 }); },
 };
 
