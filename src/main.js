@@ -7,7 +7,7 @@ import { chooseEnemyMove } from './enemy.js';
 import { render, banner, roundIntro, tutorial, GREEK } from './draw.js';
 import { sfx, toggleMute, toggleMusic, unlockAudio, isMuted, isMusicMuted } from './sound.js';
 import { startMusic, sting } from './music.js';
-import { createMenu, drawMenu, drawButtons, ledgeAt, buttonAt, unlocked, saveCleared } from './menu.js';
+import { createMenu, drawMenu, drawButtons, ledgeAt, buttonAt, unlocked, saveCleared, addAttempt } from './menu.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -25,6 +25,7 @@ function resetFx() { fx.shake = 0; fx.particles = []; fx.fall = null; fx.freeze 
 function begin(i) {
   if (!unlocked(menu, i)) return;
   startRound(run, i);
+  addAttempt(menu, i);
   resetFx();
   mode = 'play';
   intro = { t: INTRO_FULL, total: INTRO_FULL, full: true };
@@ -40,11 +41,13 @@ function pressR() {
   if (mode !== 'play') return;
   if (run.round.result === 'win') { toMenu(); return; }   // won: back to Olympus to climb on
   startRound(run, run.index);                               // lost, drew, or mid-round: retry
+  addAttempt(menu, run.index);
   resetFx();
   intro = { t: INTRO_RETRY, total: INTRO_RETRY, full: false };
 }
 
 function menuKey(code) {
+  if (menu.help) { menu.help = false; return; }
   const up = code === 'KeyW' || code === 'ArrowUp', down = code === 'KeyS' || code === 'ArrowDown';
   if (up && unlocked(menu, menu.selected + 1)) menu.selected++;
   if (down && menu.selected > 0) menu.selected--;
@@ -77,9 +80,12 @@ canvas.addEventListener('pointerdown', e => {
   unlockAudio(); startMusic();
   const r = canvas.getBoundingClientRect();
   const x = (e.clientX - r.left) * (ARENA_W / r.width), y = (e.clientY - r.top) * (ARENA_H / r.height);
-  const b = buttonAt(x, y);
+  if (mode === 'menu' && menu.help) { menu.help = false; return; }
+  const b = buttonAt(x, y, mode);
   if (b === 'music') { toggleMusic(); return; }
   if (b === 'sound') { toggleSound(); return; }
+  if (b === 'help') { menu.help = true; return; }
+  if (b === 'climb') { begin(menu.selected); return; }
   if (mode === 'menu') {
     const i = ledgeAt(x, y);
     if (i >= 0 && unlocked(menu, i)) { if (menu.selected === i) begin(i); else menu.selected = i; }
@@ -88,7 +94,7 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   const r = canvas.getBoundingClientRect();
   const x = (e.clientX - r.left) * (ARENA_W / r.width), y = (e.clientY - r.top) * (ARENA_H / r.height);
-  canvas.style.cursor = buttonAt(x, y) || (mode === 'menu' && unlocked(menu, Math.max(0, ledgeAt(x, y))) && ledgeAt(x, y) >= 0) ? 'pointer' : 'default';
+  canvas.style.cursor = buttonAt(x, y, mode) || (mode === 'menu' && unlocked(menu, ledgeAt(x, y))) ? 'pointer' : 'default';
 });
 
 function inputDir() {
@@ -131,6 +137,7 @@ function handle(ev) {
       fx.shake = 12; fx.freeze = 0.08; dust(ev.x, ev.y, 22, GREEK.spike, 180);
       sfx('whoosh'); sfx('clang');
       break;
+    case 'stumble': dust(ev.x, ev.y, 6, '#7a2f5a', 50); break;
     case 'gustWarn': sfx('gustWarn'); break;
     case 'gust': sfx('whoosh'); break;
     case 'boltWarn': sfx('crackle'); break;
@@ -188,7 +195,7 @@ function draw() {
   roundIntro(ctx, run, round, intro);
   if (!intro || intro.t <= 0) tutorial(ctx, run, round);
   if (fx.flash > 0) { ctx.fillStyle = `rgba(230,240,255,${fx.flash * 0.45})`; ctx.fillRect(0, 0, ARENA_W, ARENA_H); }
-  drawButtons(ctx, isMusicMuted(), isMuted());
+  drawButtons(ctx, isMusicMuted(), isMuted(), 'play');
   // let the fall play before the banner
   const ready = round.result && (!fx.fall || fx.fall.t > 0.8);
   if (!ready) return;

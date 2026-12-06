@@ -489,6 +489,12 @@ export function render(ctx, run, fx) {
   const bg = background(def.theme ?? 'greek');
   if (bg) ctx.drawImage(bg, 0, 0); else { ctx.fillStyle = T.field; ctx.fillRect(0, 0, ARENA_W, ARENA_H); }
 
+  for (const sl of def.slicks ?? []) {   // spilled wine: slippery puddles
+    // pale glossy sheen with a dashed edge: clearly not the dark, deadly vats
+    blob(ctx, sl.x, sl.y, sl.r, seedOf(sl.x, sl.y) + 7, 0.25); ctx.fillStyle = 'rgba(230,170,205,0.13)'; ctx.fill();
+    ctx.save(); ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(255,220,240,0.35)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+    for (let k = 0; k < 3; k++) stroke(ctx, sl.x - sl.r * 0.5 + k * 12, sl.y - sl.r * 0.3 + k * 8, sl.x - sl.r * 0.2 + k * 12, sl.y - sl.r * 0.4 + k * 8, 1.2, 'rgba(255,235,245,0.35)');
+  }
   def.hazards.forEach(h => drawPit(ctx, h, fx.t));
   for (const c of def.pillars) { drawColumn(ctx, c, fx.t); columnDeco(ctx, c); }
   drawTwists(ctx, round, fx.t);
