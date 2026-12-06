@@ -3,6 +3,7 @@ import { ARENA_W, ARENA_H, BODY_RADIUS, ROPE_LENGTH, STEP } from './config.js';
 import { ropeLength } from './rope.js';
 import { isBracing, makeStepper } from './physics.js';
 import { createRound, stepRound } from './game.js';
+import { chooseEnemyMove } from './enemy.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -38,7 +39,8 @@ function inputDir() {
 }
 
 function step() {
-  stepRound(round, { dir: inputDir(), brace: bracePressed }, { x: 0, y: 0 }, false);
+  const ai = chooseEnemyMove(round);
+  stepRound(round, { dir: inputDir(), brace: bracePressed }, ai.dir, ai.brace);
   bracePressed = false;
 }
 
