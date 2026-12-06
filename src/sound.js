@@ -1,6 +1,9 @@
 // Every sound is made on the fly with WebAudio, no files.
 // Lyre plucks, bronze clangs, stone cracks, a crowd roar and a low horn.
 let ac = null, master = null, muted = false;
+// music has its own volume so it can be muted on its own
+let music = null, musicMuted = false;
+export const audio = () => ({ ac, master, music });
 
 export function unlockAudio() {
   if (ac || typeof AudioContext === 'undefined') { if (ac && ac.state === 'suspended') ac.resume(); return; }
@@ -8,7 +11,18 @@ export function unlockAudio() {
   master = ac.createGain();
   master.gain.value = 0.5;
   master.connect(ac.destination);
+  music = ac.createGain();
+  music.gain.value = musicMuted ? 0 : 0.7;
+  music.connect(master);
 }
+
+export function toggleMusic() {
+  musicMuted = !musicMuted;
+  if (music) music.gain.setTargetAtTime(musicMuted ? 0 : 0.7, ac.currentTime, 0.05);
+  return musicMuted;
+}
+export const isMusicMuted = () => musicMuted;
+export const isMuted = () => muted;
 
 export function toggleMute() {
   muted = !muted;

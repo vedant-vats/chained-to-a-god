@@ -183,3 +183,14 @@ test('a timeout draw has no fall event', () => {
   assert.equal(r.result, 'draw');
   assert.equal(r.events.some(e => e.type === 'fall'), false);
 });
+
+import { startRound } from '../src/game.js';
+
+test('startRound jumps to any round (the Olympus menu picks it)', () => {
+  const c = createCampaign();
+  startRound(c, 6);
+  assert.equal(c.index, 6);
+  assert.equal(c.round.def.god, ROUNDS[6].god);
+  assert.equal(c.round.result, null);
+  assert.equal(c.finished, false);
+});

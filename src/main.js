@@ -2,42 +2,94 @@
 // Game rules live in game.js; drawing lives in draw.js.
 import { ARENA_W, ARENA_H, STEP, ROUNDS } from './config.js';
 import { makeStepper } from './physics.js';
-import { createCampaign, nextRound, stepRound } from './game.js';
+import { createCampaign, startRound, stepRound } from './game.js';
 import { chooseEnemyMove } from './enemy.js';
 import { render, banner, roundIntro, tutorial, GREEK } from './draw.js';
-import { sfx, toggleMute, unlockAudio } from './sound.js';
+import { sfx, toggleMute, toggleMusic, unlockAudio, isMuted, isMusicMuted } from './sound.js';
+import { startMusic, sting } from './music.js';
+import { createMenu, drawMenu, drawButtons, ledgeAt, buttonAt, unlocked, saveCleared } from './menu.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
 let run = createCampaign();
 const fx = { shakeX: 0, shakeY: 0, shake: 0, t: 0, particles: [], fall: null, freeze: 0 };
+const menu = createMenu();
+let mode = 'menu';           // 'menu' (Olympus) | 'play'
+let intro = null;            // { t, total, full }: the round waits until this runs out
+const INTRO_FULL = 2.4, INTRO_RETRY = 0.8;
+
+function resetFx() { fx.shake = 0; fx.particles = []; fx.fall = null; fx.freeze = 0; fx.bolt = null; fx.flash = 0; }
+
+// climb to a ledge: full intro with the god's name and sting
+function begin(i) {
+  if (!unlocked(menu, i)) return;
+  startRound(run, i);
+  resetFx();
+  mode = 'play';
+  intro = { t: INTRO_FULL, total: INTRO_FULL, full: true };
+  sting(run.round.def.god);
+}
+
+function toMenu() {
+  mode = 'menu';
+  menu.selected = Math.min(menu.cleared, ROUNDS.length - 1);
+}
 
 function pressR() {
-  if (run.finished) { run = createCampaign(); resetFx(); return; }
-  if (!run.round.result) run.round.result = 'lose';
-  nextRound(run);
+  if (mode !== 'play') return;
+  if (run.round.result === 'win') { toMenu(); return; }   // won: back to Olympus to climb on
+  startRound(run, run.index);                               // lost, drew, or mid-round: retry
   resetFx();
+  intro = { t: INTRO_RETRY, total: INTRO_RETRY, full: false };
 }
-function resetFx() { fx.shake = 0; fx.particles = []; fx.fall = null; fx.freeze = 0; fx.bolt = null; fx.flash = 0; }
+
+function menuKey(code) {
+  const up = code === 'KeyW' || code === 'ArrowUp', down = code === 'KeyS' || code === 'ArrowDown';
+  if (up && unlocked(menu, menu.selected + 1)) menu.selected++;
+  if (down && menu.selected > 0) menu.selected--;
+  if (code === 'Enter' || code === 'Space') begin(menu.selected);
+}
+
+function toggleSound() { toggleMute(); }
 
 const keys = new Set();
 let bracePressed = false, usePressed = false, dashPressed = false;
 addEventListener('keydown', e => {
-  unlockAudio();
+  unlockAudio(); startMusic();
   // stop the page (e.g. itch.io around the game) scrolling while you play, held keys too
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) { keys.add(e.code); return; }
+  if (e.code === 'KeyM') toggleSound();
+  if (e.code === 'KeyB') toggleMusic();
+  if (mode === 'menu') { menuKey(e.code); return; }
+  if (e.code === 'Escape') { toMenu(); return; }
   if (e.code === 'Space') bracePressed = true;
   if (e.code === 'KeyE') usePressed = true;
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') dashPressed = true;
   if (e.code === 'KeyR') pressR();
-  if (e.code === 'KeyM') toggleMute();
   keys.add(e.code);
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
-canvas.addEventListener('pointerdown', unlockAudio);
+// clicks: sound buttons anywhere, ledges on the menu (canvas may be scaled by CSS)
+canvas.addEventListener('pointerdown', e => {
+  unlockAudio(); startMusic();
+  const r = canvas.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (ARENA_W / r.width), y = (e.clientY - r.top) * (ARENA_H / r.height);
+  const b = buttonAt(x, y);
+  if (b === 'music') { toggleMusic(); return; }
+  if (b === 'sound') { toggleSound(); return; }
+  if (mode === 'menu') {
+    const i = ledgeAt(x, y);
+    if (i >= 0 && unlocked(menu, i)) { if (menu.selected === i) begin(i); else menu.selected = i; }
+  }
+});
+canvas.addEventListener('pointermove', e => {
+  const r = canvas.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (ARENA_W / r.width), y = (e.clientY - r.top) * (ARENA_H / r.height);
+  canvas.style.cursor = buttonAt(x, y) || (mode === 'menu' && unlocked(menu, Math.max(0, ledgeAt(x, y))) && ledgeAt(x, y) >= 0) ? 'pointer' : 'default';
+});
 
 function inputDir() {
   const k = c => keys.has(c);
@@ -95,9 +147,12 @@ function handle(ev) {
 }
 
 function step() {
+  fx.t += STEP;
+  if (mode === 'menu') return;
   const round = run.round;
-  // hit-stop: the world freezes for a beat on big moments, effects keep moving
-  if (fx.freeze > 0) fx.freeze -= STEP;
+  // the round waits for its intro, then hit-stop freezes the world for a beat on big moments
+  if (intro && intro.t > 0) { intro.t -= STEP; keys.clear(); }
+  else if (fx.freeze > 0) fx.freeze -= STEP;
   else if (!round.result) {
     const ai = chooseEnemyMove(round);
     stepRound(round, { dir: inputDir(), brace: bracePressed, use: usePressed, dash: dashPressed }, ai.dir, ai.brace, STEP, ai.use);
@@ -111,8 +166,9 @@ function step() {
   fx.aiState = st;
   for (const ev of round.events ?? []) handle(ev);
   if (round.events) round.events.length = 0;
+  // a win unlocks the next ledge (and is saved) as soon as it happens
+  if (round.result === 'win' && menu.cleared < run.index + 1) { menu.cleared = run.index + 1; saveCleared(menu.cleared); }
 
-  fx.t += STEP;
   if (fx.fall) fx.fall.t += STEP;
   if (fx.bolt) fx.bolt.t += STEP;
   fx.flash = Math.max(0, (fx.flash ?? 0) - STEP * 4);
@@ -124,18 +180,21 @@ function step() {
 }
 
 const MESSAGES = { win: 'VICTORY', lose: 'DRAGGED IN', draw: 'STALEMATE' };
-const NEXT = { win: 'press R for the next round', lose: 'press R to retry', draw: 'press R to retry' };
 
 function draw() {
+  if (mode === 'menu') { drawMenu(ctx, menu, fx.t, isMusicMuted(), isMuted()); return; }
   render(ctx, run, fx);
   const round = run.round;
-  roundIntro(ctx, run, round);
-  tutorial(ctx, run, round);
+  roundIntro(ctx, run, round, intro);
+  if (!intro || intro.t <= 0) tutorial(ctx, run, round);
   if (fx.flash > 0) { ctx.fillStyle = `rgba(230,240,255,${fx.flash * 0.45})`; ctx.fillRect(0, 0, ARENA_W, ARENA_H); }
+  drawButtons(ctx, isMusicMuted(), isMuted());
   // let the fall play before the banner
   const ready = round.result && (!fx.fall || fx.fall.t > 0.8);
-  if (run.finished) banner(ctx, 'CHAMPION', 'all five rounds won  ·  press R to play again');
-  else if (ready) banner(ctx, MESSAGES[round.result], round.result === 'win' && run.index === ROUNDS.length - 1 ? 'press R' : NEXT[round.result]);
+  if (!ready) return;
+  const last = run.index === ROUNDS.length - 1;
+  if (round.result === 'win') banner(ctx, last ? 'CHAMPION OF OLYMPUS' : MESSAGES.win, last ? 'Zeus has fallen  ·  press R' : 'press R to climb on');
+  else banner(ctx, MESSAGES[round.result], 'R retry  ·  ESC back to Olympus');
 }
 
 const steps = makeStepper();
@@ -150,4 +209,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // test hook, only with #debug in the address
-if (location.hash.includes('debug')) window.__tether = { get round() { return run.round; }, get run() { return run; }, fx };
+if (location.hash.includes('debug')) window.__tether = { get round() { return run.round; }, get run() { return run; }, fx, menu, get mode() { return mode; }, get intro() { return intro; } };

@@ -49,13 +49,13 @@ export const THEMES = {
 let T = GREEK;
 
 // ---------- small hand-drawn helpers ----------
-function seeded(seed) {
+export function seeded(seed) {
   seed = Math.abs(Math.floor(seed)) % 2147483646 + 1;
   return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 }
 const seedOf = (x, y) => Math.round(x * 7.31 + y * 13.7);
 
-function blob(ctx, x, y, r, seed, j = 0.08) {
+export function blob(ctx, x, y, r, seed, j = 0.08) {
   const rand = seeded(seed), n = 26;
   ctx.beginPath();
   for (let i = 0; i <= n; i++) {
@@ -65,7 +65,7 @@ function blob(ctx, x, y, r, seed, j = 0.08) {
   }
   ctx.closePath();
 }
-function ring(ctx, x, y, r, seed, color, width) {
+export function ring(ctx, x, y, r, seed, color, width) {
   const rand = seeded(seed), n = 30, start = rand() * 6;
   ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -77,20 +77,20 @@ function ring(ctx, x, y, r, seed, color, width) {
   ctx.stroke();
 }
 // tapered brush stroke
-function stroke(ctx, x0, y0, x1, y1, w, color) {
+export function stroke(ctx, x0, y0, x1, y1, w, color) {
   const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
   ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x0, y0);
   ctx.quadraticCurveTo((x0 + x1) / 2 + nx * w, (y0 + y1) / 2 + ny * w, x1, y1);
   ctx.quadraticCurveTo((x0 + x1) / 2 - nx * w * 0.7, (y0 + y1) / 2 - ny * w * 0.7, x0, y0);
   ctx.fill();
 }
-function write(ctx, s, x, y, size, color, align = 'left', spacing = 0) {
+export function write(ctx, s, x, y, size, color, align = 'left', spacing = 0) {
   ctx.font = `600 ${size}px ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle';
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${spacing}px`;
   ctx.fillText(s, x, y);
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
 }
-function meander(ctx, x, y, n, color) {
+export function meander(ctx, x, y, n, color) {
   ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.beginPath();
   for (let i = 0; i < n; i++) {
     const mx = x + i * 14;
@@ -432,23 +432,28 @@ function hud(ctx, run, round) {
   write(ctx, dash, 26, ARENA_H - 46, 13, p.dashCd > 0 ? GREEK.textSoft : GREEK.text, 'left', 2);
 }
 
-// Round intro: the god's name and what this arena does, then FIGHT
-export function roundIntro(ctx, run, round) {
-  const t = round.time;
-  if (t > 2.6 || round.result) return;
-  const a = t < 2 ? 1 : 1 - (t - 2) / 0.6;
+// Round intro: the god's name and what this arena does (the game waits for it).
+// A retry gets a short FIGHT instead.  intro = { t: seconds left, full: bool, total }
+export function roundIntro(ctx, run, round, intro) {
+  if (!intro || intro.t <= 0) return;
+  const k = intro.t / intro.total;          // 1 -> 0
+  const a = Math.min(1, k * 4);             // fade out over the last quarter
   ctx.save(); ctx.globalAlpha = a;
-  ctx.fillStyle = 'rgba(14,10,8,0.55)'; ctx.fillRect(0, ARENA_H / 2 - 70, ARENA_W, 140);
-  write(ctx, `ROUND ${ROMAN[run.index]}`, ARENA_W / 2, ARENA_H / 2 - 40, 16, GREEK.textSoft, 'center', 6);
-  write(ctx, round.def.god ?? '', ARENA_W / 2, ARENA_H / 2, 44, GREEK.text, 'center', 8);
-  meander(ctx, ARENA_W / 2 - 63, ARENA_H / 2 + 26, 10, GREEK.gold);
-  write(ctx, round.def.hint ?? '', ARENA_W / 2, ARENA_H / 2 + 52, 15, GREEK.cream, 'center', 2);
+  ctx.fillStyle = 'rgba(14,10,8,0.6)'; ctx.fillRect(0, ARENA_H / 2 - 70, ARENA_W, 140);
+  if (intro.full) {
+    write(ctx, `ROUND ${ROMAN[run.index]}`, ARENA_W / 2, ARENA_H / 2 - 40, 16, GREEK.textSoft, 'center', 6);
+    write(ctx, round.def.god ?? '', ARENA_W / 2, ARENA_H / 2, 44, GREEK.text, 'center', 8);
+    meander(ctx, ARENA_W / 2 - 63, ARENA_H / 2 + 26, 10, GREEK.gold);
+    write(ctx, round.def.hint ?? '', ARENA_W / 2, ARENA_H / 2 + 52, 15, GREEK.cream, 'center', 2);
+  } else {
+    write(ctx, 'FIGHT', ARENA_W / 2, ARENA_H / 2, 48 + 20 * (1 - k), GREEK.text, 'center', 10);
+  }
   ctx.restore();
 }
 
 // Round 1 only: show what to do (arrow from the enemy to the nearest pit)
 export function tutorial(ctx, run, round) {
-  if (run.index !== 0 || round.result || round.time < 2.6 || round.time > 9) return;
+  if (run.index !== 0 || round.result || round.time > 6) return;
   const { enemy, def } = round;
   const pit = def.hazards.reduce((a, b) => Math.hypot(b.x - enemy.x, b.y - enemy.y) < Math.hypot(a.x - enemy.x, a.y - enemy.y) ? b : a);
   const a = Math.atan2(pit.y - enemy.y, pit.x - enemy.x), d = Math.hypot(pit.x - enemy.x, pit.y - enemy.y) - pit.r - 10;

@@ -126,6 +126,12 @@ export function createCampaign() {
   return { index: 0, round: createRound(ROUNDS[0], newSeed()), finished: false };
 }
 
+export function startRound(c, index) {
+  c.index = index;
+  c.finished = false;
+  c.round = createRound(ROUNDS[index], newSeed());
+}
+
 export function nextRound(c) {
   if (c.round.result === 'win') c.index += 1;
   if (c.index >= ROUNDS.length) { c.finished = true; c.index = ROUNDS.length - 1; return; }
