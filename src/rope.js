@@ -10,7 +10,7 @@ export function createRope(a, b, segments) {
     const y = a.y + (b.y - a.y) * t;
     points.push({ x, y, px: x, py: y });
   }
-  return { points, segLen: ROPE_LENGTH / segments };
+  return { points, segLen: ROPE_LENGTH / segments, maxLen: ROPE_LENGTH };
 }
 
 // Push one point out of any pillar it is inside.
@@ -98,6 +98,12 @@ function pin(p, body) {
   p.x = body.x; p.y = body.y; p.px = body.x; p.py = body.y;
 }
 
+// Shorten (or lengthen) the rope. Points stay where they are; the next steps pull them in.
+export function setRopeLength(rope, len) {
+  rope.maxLen = len;
+  rope.segLen = len / (rope.points.length - 1);
+}
+
 export function ropeLength(rope) {
   let total = 0;
   const pts = rope.points;
@@ -108,9 +114,9 @@ export function ropeLength(rope) {
 }
 
 // How hard, and which way, the rope pulls on one end.
-// Zero while slack; grows with how far past ROPE_LENGTH it is stretched.
+// Zero while slack; grows with how far past its length it is stretched.
 export function ropeEndPull(rope, end) {
-  const excess = ropeLength(rope) - ROPE_LENGTH;
+  const excess = ropeLength(rope) - (rope.maxLen ?? ROPE_LENGTH);
   if (excess <= 0) return { x: 0, y: 0 };
   const pts = rope.points;
   const [e, n] = end === 'a' ? [pts[0], pts[1]] : [pts[pts.length - 1], pts[pts.length - 2]];

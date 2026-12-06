@@ -18,6 +18,12 @@ export const BRACE_SPEED_MULT = 0.4;
 
 export const ROUND_TIME = 45;      // seconds; no result by then = draw
 
+// Anti-stalemate (playtest: hugging a wrapped pillar made every round a draw)
+export const CRUMBLE_TIME = 3;     // seconds of tight rope on a pillar before it breaks
+export const SHRINK_START = 10;    // seconds into a round before the rope starts shortening
+export const SHRINK_RATE = 3;      // px per second
+export const ROPE_MIN = 150;       // rope never gets shorter than this
+
 export const STEP = 1 / 60;
 export const MAX_STEPS = 4;
 

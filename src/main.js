@@ -1,5 +1,5 @@
 // Drawing, input and the frame loop. All game rules live in game.js.
-import { ARENA_W, ARENA_H, BODY_RADIUS, ROPE_LENGTH, STEP, ROUND_TIME } from './config.js';
+import { ARENA_W, ARENA_H, BODY_RADIUS, STEP, ROUND_TIME, CRUMBLE_TIME } from './config.js';
 import { ropeLength } from './rope.js';
 import { isBracing, makeStepper } from './physics.js';
 import { createCampaign, nextRound, stepRound } from './game.js';
@@ -55,10 +55,15 @@ function draw() {
   ctx.clearRect(0, 0, ARENA_W, ARENA_H);
 
   for (const h of def.hazards) circle(h.x, h.y, h.r, '#5a1e1e', '#c0392b');
-  for (const c of def.pillars) circle(c.x, c.y, c.r, '#555', '#888');
+  // pillars go from grey to cracked orange as the rope wears them
+  for (const c of def.pillars) {
+    const w = c.wear / CRUMBLE_TIME;
+    circle(c.x, c.y, c.r, `rgb(${85 + 90 * w}, ${85 - 20 * w}, ${85 - 45 * w})`, w > 0 ? '#e67e22' : '#888');
+    if (w > 0) circle(c.x, c.y, c.r * (1 - w), '#fff0', '#00000088');
+  }
 
   // rope turns from grey to orange as it gets tight
-  const t = Math.min(1, Math.max(0, (ropeLength(rope) - ROPE_LENGTH * 0.9) / (ROPE_LENGTH * 0.1)));
+  const t = Math.min(1, Math.max(0, (ropeLength(rope) - rope.maxLen * 0.9) / (rope.maxLen * 0.1)));
   ctx.strokeStyle = `rgb(${150 + 105 * t}, ${150 - 10 * t}, ${150 - 120 * t})`;
   ctx.lineWidth = 3;
   ctx.beginPath();

@@ -102,3 +102,15 @@ test('ropeEndPull is zero when slack and points along the rope when taut', () =>
   assert.ok(pb.x < 0, `pb ${JSON.stringify(pb)}`);
   assert.ok(Math.abs(Math.hypot(pa.x, pa.y) - 60) < 1);
 });
+
+import { setRopeLength } from '../src/rope.js';
+
+test('setRopeLength changes how long the rope is before it pulls', () => {
+  const a = { x: 100, y: 100 }, b = { x: 320, y: 100 };
+  const rope = createRope(a, b, ROPE_SEGMENTS);
+  assert.deepEqual(ropeEndPull(rope, 'a'), { x: 0, y: 0 }); // 220 < 260: slack
+  setRopeLength(rope, 200);
+  assert.equal(rope.maxLen, 200);
+  assert.ok(Math.abs(rope.segLen - 200 / ROPE_SEGMENTS) < 1e-9);
+  assert.ok(Math.abs(ropeEndPull(rope, 'a').x - 20) < 1e-6);
+});

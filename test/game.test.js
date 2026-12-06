@@ -108,3 +108,47 @@ test('a round with no result ends in a draw after ROUND_TIME', () => {
   assert.equal(r.result, 'draw');
   assert.ok(r.time >= ROUND_TIME - 1e-6);
 });
+
+import { CRUMBLE_TIME, SHRINK_START, SHRINK_RATE, ROPE_MIN } from '../src/config.js';
+
+// Both bodies start below a pillar and walk up its sides: the rope catches
+// under it in a U and goes tight (like hugging a wrapped pillar).
+const hugDef = (y = 330) => ({
+  pillars: [{ x: 300, y: 270, r: 40 }],
+  hazards: [{ x: 900, y: 500, r: 20 }],
+  playerStart: { x: 240, y }, enemyStart: { x: 360, y },
+  enemy: { speed: 150, mass: 1, canBrace: false, smart: false },
+});
+
+test('a pillar under rope tension for CRUMBLE_TIME breaks', () => {
+  const r = createRound(hugDef());
+  const steps = Math.ceil((CRUMBLE_TIME + 2) * 60); // rope needs ~1 s to go tight
+  for (let i = 0; i < steps; i++) {
+    stepRound(r, { dir: { x: 0, y: -1 }, brace: false }, { x: 0, y: -1 }, false); // both walk up: tight
+  }
+  assert.equal(r.def.pillars.length, 0, 'pillar gone');
+});
+
+test('a slack rope touching a pillar does not wear it', () => {
+  const r = createRound(hugDef(311)); // 100 px rope resting on the pillar's bottom
+  for (let i = 0; i < 60 * (CRUMBLE_TIME + 1); i++) stepRound(r, still, { x: 0, y: 0 }, false);
+  assert.equal(r.def.pillars.length, 1);
+  assert.equal(r.def.pillars[0].wear, 0);
+});
+
+test('crumbling never changes the shared round definitions', () => {
+  const r = createRound(ROUNDS[0]);
+  r.def.pillars.pop();
+  assert.equal(ROUNDS[0].pillars.length, 1);
+});
+
+test('rope starts shrinking at SHRINK_START and stops at ROPE_MIN', () => {
+  const r = createRound(def());
+  const run = secs => { for (let i = 0; i < Math.round(secs * 60); i++) stepRound(r, still, { x: 0, y: 0 }, false); };
+  run(SHRINK_START - 0.1);
+  assert.equal(r.rope.maxLen, ROPE_LENGTH);
+  run(5.1);
+  assert.ok(Math.abs(r.rope.maxLen - (ROPE_LENGTH - SHRINK_RATE * 5)) < 0.5, `len ${r.rope.maxLen}`);
+  r.time = 1000; stepRound(r, still, { x: 0, y: 0 }, false);
+  assert.ok(r.rope.maxLen >= ROPE_MIN);
+});

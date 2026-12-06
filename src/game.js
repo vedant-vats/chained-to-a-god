@@ -1,12 +1,17 @@
 // One round: player vs enemy on one layout. Pure logic, no drawing.
-import { ROPE_SEGMENTS, ROPE_ITERATIONS, STEP, ROUNDS, ROUND_TIME } from './config.js';
-import { createRope, stepRope } from './rope.js';
+import {
+  ROPE_SEGMENTS, ROPE_ITERATIONS, STEP, ROUNDS, ROUND_TIME,
+  ROPE_LENGTH, CRUMBLE_TIME, SHRINK_START, SHRINK_RATE, ROPE_MIN,
+} from './config.js';
+import { createRope, stepRope, ropeLength, setRopeLength } from './rope.js';
 import {
   createBody, moveBody, tryBrace, tickBrace, applyRopePull,
   clampToArena, pushBodyOutOfPillars, inHazard,
 } from './physics.js';
 
-export function createRound(def) {
+export function createRound(sharedDef) {
+  // own copy: pillars crumble during a round, ROUNDS must stay untouched
+  const def = { ...sharedDef, pillars: sharedDef.pillars.map(c => ({ ...c, wear: 0 })) };
   const player = createBody(def.playerStart.x, def.playerStart.y);
   const enemy = createBody(def.enemyStart.x, def.enemyStart.y, {
     speed: def.enemy.speed, mass: def.enemy.mass,
@@ -27,9 +32,12 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP) {
   moveBody(player, input.dir, dt);
   moveBody(enemy, enemyDir, dt);
   settle(round);
+  const shrink = Math.max(0, round.time - SHRINK_START) * SHRINK_RATE;
+  setRopeLength(rope, Math.max(ROPE_MIN, ROPE_LENGTH - shrink));
   stepRope(rope, player, enemy, def.pillars, ROPE_ITERATIONS);
   applyRopePull(player, enemy, rope);
   settle(round);
+  wearPillars(round, dt);
 
   const pIn = inHazard(player, def.hazards);
   const eIn = inHazard(enemy, def.hazards);
@@ -37,6 +45,21 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP) {
   else if (pIn) round.result = 'lose';
   else if (eIn) round.result = 'win';
   else if (round.time >= ROUND_TIME - 1e-9) round.result = 'draw';
+}
+
+// A tight rope bent round a pillar wears it down; at CRUMBLE_TIME it breaks.
+// Stops "hug a pillar and nobody can ever drag you" stalemates.
+function wearPillars({ rope, def }, dt) {
+  if (ropeLength(rope) < rope.maxLen - 1) return; // slack: no wear
+  const pts = rope.points;
+  for (const c of def.pillars) {
+    let touching = false;
+    for (let i = 1; i < pts.length - 1 && !touching; i++) {
+      touching = Math.hypot(pts[i].x - c.x, pts[i].y - c.y) < c.r + 1.5;
+    }
+    if (touching) c.wear += dt;
+  }
+  def.pillars = def.pillars.filter(c => c.wear < CRUMBLE_TIME);
 }
 
 function settle({ player, enemy, def }) {

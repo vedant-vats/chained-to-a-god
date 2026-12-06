@@ -4,7 +4,7 @@
 //    hazard. Smart enemies only pick spots where the rope line misses pillars.
 // 2. Walk there with grid path finding (A*) round hazards and pillars.
 // 3. Brace when the rope is dragging the enemy toward a nearby hazard.
-import { ROPE_LENGTH, ARENA_W, ARENA_H, BODY_RADIUS } from './config.js';
+import { ARENA_W, ARENA_H, BODY_RADIUS } from './config.js';
 import { ropeEndPull } from './rope.js';
 
 const DANGER_DIST = 25;    // keep this far from hazard edges
@@ -51,8 +51,9 @@ function goalsFor(round, h, needCross = true) {
   const toH = norm(h.x - player.x, h.y - player.y);
   // The player is pulled toward the goal and stops a rope length short of it.
   // Good goal = the player crosses the hazard's near edge before stopping.
-  const crosses = g => dist(player, g) - ROPE_LENGTH > dist(player, h) - h.r + 5;
-  const minL = h.r + DANGER_DIST + 20, maxL = ROPE_LENGTH * 0.95;
+  const L = round.rope.maxLen; // rope shortens during a round
+  const crosses = g => dist(player, g) - L > dist(player, h) - h.r + 5;
+  const minL = h.r + DANGER_DIST + 20, maxL = Math.max(minL, L * 0.95);
   for (let k = 0; k < 36; k++) {
     const a = (k / 36) * Math.PI * 2;
     const d = { x: Math.cos(a), y: Math.sin(a) };
