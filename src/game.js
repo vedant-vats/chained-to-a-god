@@ -1,7 +1,7 @@
 // One round: player vs enemy on one layout. Pure logic, no drawing.
 import {
   ROPE_SEGMENTS, ROPE_ITERATIONS, STEP, ROUNDS, ROUND_TIME,
-  ROPE_LENGTH, CRUMBLE_TIME, SHRINK_START, SHRINK_RATE, ROPE_MIN, REEL_AMOUNT, REEL_TIME, CHARGE,
+  ROPE_LENGTH, CRUMBLE_TIME, SHRINK_START, SHRINK_RATE, ROPE_MIN, REEL_AMOUNT, REEL_TIME, CHARGE, DASH,
 } from './config.js';
 import { initPickups, tickPickups, usePickup } from './pickups.js';
 import { createRope, stepRope, relaxRope, ropeLength, setRopeLength } from './rope.js';
@@ -54,6 +54,7 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUs
   // Whip dash: chain was slack, goes tight during/just after your dash -> you plant your feet
   if (round.tight && !wasTight && player.whipT > 0) {
     player.snapT = CHARGE.snap;
+    player.snapMass = DASH.snapMass;
     player.whipT = 0;
     round.events.push({ type: 'snap', who: 'player', x: enemy.x, y: enemy.y });
   }

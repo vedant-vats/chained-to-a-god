@@ -49,3 +49,32 @@ test('no whip if the chain was already tight when you dashed', () => {
     r.events.length = 0;
   }
 });
+
+import { chooseEnemyMove } from '../src/enemy.js';
+
+test('enemy reads your dash: braces about 0.25 s later if it can (round 3+)', () => {
+  const mk = canBrace => createRound(flat({ playerStart: { x: 400, y: 270 }, enemyStart: { x: 550, y: 270 },
+    enemy: { speed: 0, mass: 1, canBrace, smart: false, charge: false } }));
+  for (const canBrace of [true, false]) {
+    const r = mk(canBrace);
+    let bracedAt = null;
+    for (let i = 0; i < 40; i++) {
+      const e = chooseEnemyMove(r);
+      stepRound(r, { dir: { x: -1, y: 0 }, brace: false, dash: i === 0 }, { x: 0, y: 0 }, e.brace);
+      if (bracedAt === null && r.enemy.braceT > 0) bracedAt = r.time;
+    }
+    if (canBrace) assert.ok(bracedAt !== null && bracedAt >= 0.2 && bracedAt <= 0.35, `braced at ${bracedAt}`);
+    else assert.equal(bracedAt, null);
+  }
+});
+
+test('a braced enemy barely gets whipped', () => {
+  const fling = brace => {
+    const r = createRound(flat({ playerStart: { x: 400, y: 270 }, enemyStart: { x: 550, y: 270 } }));
+    if (brace) r.enemy.braceT = 1;
+    let best = 0;
+    for (let i = 0; i < 40; i++) { step(r, { x: -1, y: 0 }, i === 0); best = Math.max(best, -r.enemy.vx); }
+    return best;
+  };
+  assert.ok(fling(true) < fling(false) * 0.6, `braced ${fling(true).toFixed(0)} vs free ${fling(false).toFixed(0)}`);
+});

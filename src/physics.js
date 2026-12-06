@@ -26,9 +26,11 @@ export const isBracing = body => body.braceT > 0;
 // instead of setting it. Yanks from the chain stay in the velocity and fade out.
 export function moveBody(body, dir, dt) {
   if (body.dashT > 0) {
-    // dashing: locked to the dash direction at full burst speed
-    body.vx = body.dashX * body.speed * DASH.mult;
-    body.vy = body.dashY * body.speed * DASH.mult;
+    // dashing: steer toward the burst speed, but the chain can still slow you
+    // (a forced speed made the dasher act infinitely heavy)
+    const k = Math.min(1, ACCEL * dt);
+    body.vx += (body.dashX * body.speed * DASH.mult - body.vx) * k;
+    body.vy += (body.dashY * body.speed * DASH.mult - body.vy) * k;
     body.x += body.vx * dt; body.y += body.vy * dt;
     return;
   }
@@ -91,7 +93,11 @@ export function tickBrace(body, dt) {
 }
 
 // heavy while bracing or reeling in
-export const effectiveMass = body => (isBracing(body) || body.reelT > 0 || body.snapT > 0 ? BRACE_MASS : body.mass);
+export const effectiveMass = body => {
+  if (isBracing(body) || body.reelT > 0) return BRACE_MASS;
+  if (body.snapT > 0) return body.snapMass ?? BRACE_MASS; // planted at a snap
+  return body.mass;
+};
 
 // The rope is stretched past its length: pull both ends back along the rope,
 // the lighter body moving more. Pull goes toward the next rope point, so a rope

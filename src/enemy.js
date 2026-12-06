@@ -4,7 +4,7 @@
 //    hazard. Smart enemies only pick spots where the rope line misses pillars.
 // 2. Walk there with grid path finding (A*) round hazards and pillars.
 // 3. Brace when the rope is dragging the enemy toward a nearby hazard.
-import { ARENA_W, ARENA_H, BODY_RADIUS, CHARGE, STEP } from './config.js';
+import { ARENA_W, ARENA_H, BODY_RADIUS, CHARGE, STEP, DASH } from './config.js';
 import { ropeEndPull, ropeLength } from './rope.js';
 
 const DANGER_DIST = 25;    // keep this far from hazard edges
@@ -235,7 +235,14 @@ export function chooseEnemyMove(round) {
     const gap = dist(h, enemy) - h.r;
     return gap < BRACE_DIST && pull.x * (h.x - enemy.x) + pull.y * (h.y - enemy.y) > 0;
   });
-  const brace = Boolean(def.enemy.canBrace && dragged && ai.state === 'normal');
+  // reading the player's dash: brace a moment after it starts (only enemies that can brace)
+  if (round.player.dashT > 0 && ai.dashSeen === undefined) ai.dashSeen = DASH.enemyReact;
+  let readDash = false;
+  if (ai.dashSeen !== undefined) {
+    ai.dashSeen -= STEP;
+    if (ai.dashSeen <= 0) { readDash = true; ai.dashSeen = undefined; }
+  }
+  const brace = Boolean(def.enemy.canBrace && ((dragged && ai.state === 'normal') || readDash));
 
   // pickups: Swap/Stake to get out of trouble, Reel to finish the player off
   let use = false;
