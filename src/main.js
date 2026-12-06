@@ -103,8 +103,15 @@ const toGame = e => {
 const bannerUp = () => run.round.result && (!fx.fall || fx.fall.t > 0.8);
 const touchKeys = new Map(); // pointerId -> button held (for the pressed look)
 
+// Inside itch.io the game lives in an iframe that has to be focused before it hears keys.
+canvas.tabIndex = 0;
+const grabFocus = () => { try { window.focus(); canvas.focus({ preventScroll: true }); } catch (_) {} };
+grabFocus();
+addEventListener('load', grabFocus);
+addEventListener('pointerdown', grabFocus, true);
+addEventListener('mousedown', grabFocus, true);
 canvas.addEventListener('pointerdown', e => {
-  e.preventDefault();
+  if (e.pointerType === 'touch') e.preventDefault();
   unlockAudio(); startMusic();
   if (e.pointerType === 'touch') { touch.on = true; setTouchUI(true); }
   const { x, y } = toGame(e);
