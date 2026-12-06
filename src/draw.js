@@ -208,13 +208,31 @@ export function drawAmphora(ctx, kind, x, y, t = 0, size = 1) {
   ctx.strokeStyle = GREEK.cream; ctx.lineWidth = 2.2;
   ctx.beginPath(); ctx.arc(-9, -6, 5, 1.4, 4.4); ctx.stroke();
   ctx.beginPath(); ctx.arc(9, -6, 5, -1.3, 1.6); ctx.stroke();
-  drawMark(ctx, kind, 0, 3, 6, GREEK.field);
+  drawMark(ctx, kind, 0, 3, 7, GREEK.field);
   ctx.restore();
+}
+
+// amphora on the floor, with its name underneath
+function drawPickup(ctx, p, t) {
+  const blink = p.ttl < 1.5 ? 0.7 + 0.3 * Math.abs(Math.sin(t * 10)) : 1;
+  drawAmphora(ctx, p.kind, p.x, p.y, t, blink);
+  ctx.globalAlpha = blink;
+  write(ctx, NAMES[p.kind], p.x, p.y + 34, 12, GREEK.text, 'center', 3);
+  ctx.globalAlpha = 1;
+}
+
+// small token over a fighter's head showing what it is holding
+function heldToken(ctx, b, kind) {
+  const x = b.x, y = b.y - BODY_RADIUS - 16;
+  blob(ctx, x, y, 10, 31, 0.05); ctx.fillStyle = GREEK.cream; ctx.fill();
+  ring(ctx, x, y, 10, 32, GREEK.line, 1.2);
+  drawMark(ctx, kind, x, y, 6, GREEK.field);
 }
 
 // ---------- HUD ----------
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const NAMES = { reel: 'REEL', swap: 'SWAP', stake: 'STAKE' };
+const WHAT = { reel: 'yank the chain in', swap: 'trade places', stake: 'plant a column' };
 
 function hud(ctx, run, round) {
   write(ctx, `ROUND ${ROMAN[run.index]}`, 26, 36, 20, GREEK.text, 'left', 5);
@@ -228,7 +246,8 @@ function hud(ctx, run, round) {
   ring(ctx, ARENA_W - 50, ARENA_H - 48, 24, 15, item ? GREEK.gold : GREEK.line, 1.6);
   if (item) {
     drawMark(ctx, item, ARENA_W - 50, ARENA_H - 48, 10, GREEK.cream);
-    write(ctx, `E  ${NAMES[item]}`, ARENA_W - 84, ARENA_H - 48, 13, GREEK.text, 'right', 2);
+    write(ctx, `E  ${NAMES[item]}`, ARENA_W - 84, ARENA_H - 56, 14, GREEK.text, 'right', 2);
+    write(ctx, WHAT[item], ARENA_W - 84, ARENA_H - 37, 12, GREEK.textSoft, 'right', 1);
   }
 
   // brace status, bottom left
@@ -258,8 +277,7 @@ export function render(ctx, run, fx) {
 
   def.hazards.forEach((h, i) => drawPit(ctx, h, i));
   for (const c of def.pillars) drawColumn(ctx, c, fx.t);
-  if (round.pickup) drawAmphora(ctx, round.pickup.kind, round.pickup.x, round.pickup.y, fx.t,
-    round.pickup.ttl < 1.5 ? 0.7 + 0.3 * Math.abs(Math.sin(fx.t * 10)) : 1);
+  if (round.pickup) drawPickup(ctx, round.pickup, fx.t);
 
   const len = rope.points.reduce((s, p, i, a) => (i ? s + Math.hypot(p.x - a[i - 1].x, p.y - a[i - 1].y) : 0), 0);
   drawChain(ctx, rope, len >= rope.maxLen - 1 ? 1 : 0);
@@ -269,6 +287,7 @@ export function render(ctx, run, fx) {
   const scaleOf = who => (fall && (fall.who === who || fall.who === 'both') ? Math.max(0.05, 1 - fall.t / 0.8) : 1);
   drawFighter(ctx, enemy, player, ENEMY_LOOK, 5, scaleOf('enemy'));
   drawFighter(ctx, player, enemy, PLAYER_LOOK, 3, scaleOf('player'));
+  if (enemy.item && !round.result) heldToken(ctx, enemy, enemy.item);
 
   for (const p of fx.particles) {
     ctx.globalAlpha = Math.max(0, p.life / p.max);

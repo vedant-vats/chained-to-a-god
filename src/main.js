@@ -58,9 +58,8 @@ function dust(x, y, n, color, speed = 90) {
 function handle(ev) {
   switch (ev.type) {
     case 'yank':
-      // a steady drag would fire every step: only real jerks count, and the clink is rate-limited
+      // a steady drag fires every step: only real jerks shake the screen (no chain sound: playtest)
       if (ev.strength > 2.5) fx.shake = Math.max(fx.shake, Math.min(7, ev.strength * 0.6));
-      if (ev.strength > 6 && fx.t - fx.lastClink > 0.18) { sfx('clink'); fx.lastClink = fx.t; }
       break;
     case 'crumble': fx.shake = 9; dust(ev.x, ev.y, 26, GREEK.col, 140); sfx('crack'); break;
     case 'spawn': sfx('pluck'); break;
