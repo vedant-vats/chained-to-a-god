@@ -18,3 +18,38 @@ export const BRACE_SPEED_MULT = 0.4;
 
 export const STEP = 1 / 60;
 export const MAX_STEPS = 4;
+
+// Five rounds, each a bit harder. Arena is 960 x 540.
+// enemy: speed px/s, mass, can it brace, does it use pillars (smart)
+export const ROUNDS = [
+  { // 1: one pillar, learn wrapping
+    pillars: [{ x: 480, y: 130, r: 45 }],
+    hazards: [{ x: 480, y: 300, r: 50 }, { x: 820, y: 140, r: 40 }],
+    playerStart: { x: 160, y: 300 }, enemyStart: { x: 380, y: 420 },
+    enemy: { speed: 150, mass: 1, canBrace: false, smart: false },
+  },
+  { // 2: two pillars, enemy starts using them
+    pillars: [{ x: 360, y: 160, r: 40 }, { x: 620, y: 400, r: 40 }],
+    hazards: [{ x: 560, y: 250, r: 45 }, { x: 200, y: 460, r: 40 }],
+    playerStart: { x: 150, y: 200 }, enemyStart: { x: 380, y: 300 },
+    enemy: { speed: 180, mass: 1, canBrace: false, smart: true },
+  },
+  { // 3: hazard in the middle, enemy can brace
+    pillars: [{ x: 260, y: 150, r: 40 }, { x: 700, y: 150, r: 40 }, { x: 480, y: 420, r: 40 }],
+    hazards: [{ x: 480, y: 250, r: 55 }],
+    playerStart: { x: 200, y: 300 }, enemyStart: { x: 420, y: 380 },
+    enemy: { speed: 190, mass: 1.5, canBrace: true, smart: false },
+  },
+  { // 4: two pits in a row, three pillars
+    pillars: [{ x: 300, y: 270, r: 40 }, { x: 660, y: 170, r: 40 }, { x: 660, y: 380, r: 40 }],
+    hazards: [{ x: 480, y: 270, r: 45 }, { x: 820, y: 270, r: 45 }],
+    playerStart: { x: 150, y: 270 }, enemyStart: { x: 360, y: 140 },
+    enemy: { speed: 210, mass: 1.5, canBrace: true, smart: true },
+  },
+  { // 5: four pillars, three pits
+    pillars: [{ x: 320, y: 180, r: 35 }, { x: 640, y: 180, r: 35 }, { x: 320, y: 360, r: 35 }, { x: 640, y: 360, r: 35 }],
+    hazards: [{ x: 480, y: 270, r: 45 }, { x: 160, y: 100, r: 45 }, { x: 800, y: 440, r: 45 }],
+    playerStart: { x: 160, y: 270 }, enemyStart: { x: 400, y: 270 },
+    enemy: { speed: 220, mass: 2, canBrace: true, smart: true },
+  },
+];

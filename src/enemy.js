@@ -19,66 +19,145 @@ const blocked = (p, def) =>
   p.x < BODY_RADIUS || p.y < BODY_RADIUS || p.x > ARENA_W - BODY_RADIUS || p.y > ARENA_H - BODY_RADIUS ||
   def.pillars.some(c => dist(p, c) < c.r + BODY_RADIUS);
 
-// Candidate goals. Each says: stand here, and the rope pulls the player along
-// `pull`. Score = how well that pull points at the nearest hazard.
-export function pickGoal(round) {
+// First pillar the straight line a->b passes through, or null.
+function pillarBetween(a, b, pillars) {
+  const dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy;
+  if (len2 < 1e-9) return null;
+  for (const c of pillars) {
+    const t = Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.y - a.y) * dy) / len2));
+    if (Math.hypot(a.x + dx * t - c.x, a.y + dy * t - c.y) < c.r) return c;
+  }
+  return null;
+}
+
+function nearest(list, p) {
+  let best = null, bestD = Infinity;
+  for (const h of list) {
+    const d = dist(p, h) - h.r;
+    if (d < bestD) { bestD = d; best = h; }
+  }
+  return best;
+}
+
+const inArena = p =>
+  p.x >= BODY_RADIUS && p.y >= BODY_RADIUS && p.x <= ARENA_W - BODY_RADIUS && p.y <= ARENA_H - BODY_RADIUS;
+
+// Where should the enemy stand? The rope pulls the player toward the enemy
+// (or toward the pillar it bends round). Stand past a hazard, on the far side
+// from the player, far enough that the player is dragged across it.
+// Each goal has a score = how straight the player's path runs through the hazard.
+function goalsFor(round, h, needCross = true) {
   const { player, def } = round;
-  const goals = [];
-  for (const h of def.hazards) {
-    const toH = norm(h.x - player.x, h.y - player.y);
-    // straight line: stand beyond the hazard, a rope length from the player
-    const reach = Math.max(ROPE_LENGTH * 1.15, dist(player, h) + h.r + DANGER_DIST + 20);
-    goals.push({ x: player.x + toH.x * reach, y: player.y + toH.y * reach, score: 1 / (1 + dist(player, h) / 200) });
-    if (def.enemy.smart) {
-      // round a pillar: pillar roughly on the player->hazard side, enemy goes
-      // behind it so the rope bends round and pulls the player at the pillar.
-      for (const c of def.pillars) {
-        const toC = norm(c.x - player.x, c.y - player.y);
-        const lineUp = toC.x * toH.x + toC.y * toH.y;
-        if (lineUp < 0.5) continue;
-        const side = { x: -toC.y, y: toC.x };
-        const s = dist(player, c) + c.r + 50;
-        for (const sign of [1, -1]) {
-          goals.push({
-            x: player.x + toC.x * s + side.x * sign * (c.r + 40),
-            y: player.y + toC.y * s + side.y * sign * (c.r + 40),
-            score: lineUp / (1 + dist(player, h) / 200),
-          });
-        }
+  const out = [];
+  const toH = norm(h.x - player.x, h.y - player.y);
+  // The player is pulled toward the goal and stops a rope length short of it.
+  // Good goal = the player crosses the hazard's near edge before stopping.
+  const crosses = g => dist(player, g) - ROPE_LENGTH > dist(player, h) - h.r + 5;
+  const minL = h.r + DANGER_DIST + 20, maxL = ROPE_LENGTH * 0.95;
+  for (let k = 0; k < 36; k++) {
+    const a = (k / 36) * Math.PI * 2;
+    const d = { x: Math.cos(a), y: Math.sin(a) };
+    for (let j = 0; j <= 4; j++) {
+      const L = maxL - (maxL - minL) * (j / 4);
+      const g = { x: h.x + d.x * L, y: h.y + d.y * L, score: d.x * toH.x + d.y * toH.y };
+      if (!needCross || crosses(g)) out.push(g);
+    }
+  }
+  // Smart enemies only pick spots where the rope runs clear of pillars,
+  // so it won't snag and swing the player past the hazard.
+  const clear = g => !def.enemy.smart || !pillarBetween(player, g, def.pillars);
+  return out.filter(g => inArena(g) && !hazardAt(g, def.hazards, DANGER_DIST) && !blocked(g, def) && g.score > 0.3 && clear(g));
+}
+
+const bestOf = (goals, enemy) => {
+  const sc = g => Math.round(g.score * 10) / 10;
+  return goals.sort((a, b) => (sc(b) - sc(a)) || (dist(a, enemy) - dist(b, enemy)))[0] ?? null;
+};
+
+// Sticks to one hazard (round.aiHazard) and re-aims every step from where the
+// player is now. Switches hazard only when the current one has no good spot.
+export function pickGoal(round) {
+  const { def, enemy } = round;
+  const cur = def.hazards[round.aiHazard ?? -1];
+  if (cur) {
+    const g = bestOf(goalsFor(round, cur), enemy);
+    if (g && g.score > 0.6) return g;
+  }
+  let best = null, bestH = -1;
+  def.hazards.forEach((h, i) => {
+    const g = bestOf(goalsFor(round, h), enemy);
+    if (g && (!best || g.score > best.score + 0.05 || (Math.abs(g.score - best.score) <= 0.05 && dist(g, enemy) < dist(best, enemy)))) { best = g; bestH = i; }
+  });
+  if (!best) {
+    // nothing drags the player across a hazard from here yet:
+    // drag them toward the nearest one and try again as they get closer.
+    const h = nearest(def.hazards, round.player);
+    best = h ? bestOf(goalsFor(round, h, false), enemy) : null;
+    bestH = def.hazards.indexOf(h);
+  }
+  round.aiHazard = bestH;
+  return best;
+}
+
+// Grid path finding (A*) so the enemy walks round hazards and pillars
+// instead of getting stuck against them.
+const CELL = 20;
+const COLS = Math.ceil(ARENA_W / CELL), ROWS = Math.ceil(ARENA_H / CELL);
+
+function cellBlocked(cx, cy, def) {
+  const p = { x: cx * CELL + CELL / 2, y: cy * CELL + CELL / 2 };
+  return def.hazards.some(h => dist(p, h) < h.r + BODY_RADIUS + 6) ||
+    def.pillars.some(c => dist(p, c) < c.r + BODY_RADIUS);
+}
+
+export function findPath(def, from, to) {
+  const key = (x, y) => y * COLS + x;
+  const cl = v => Math.max(0, v);
+  const sx = Math.min(COLS - 1, cl(Math.floor(from.x / CELL))), sy = Math.min(ROWS - 1, cl(Math.floor(from.y / CELL)));
+  const tx = Math.min(COLS - 1, cl(Math.floor(to.x / CELL))), ty = Math.min(ROWS - 1, cl(Math.floor(to.y / CELL)));
+  const g = new Map([[key(sx, sy), 0]]), came = new Map();
+  const open = [{ x: sx, y: sy, f: 0 }];
+  const closed = new Set();
+  while (open.length) {
+    let bi = 0;
+    for (let i = 1; i < open.length; i++) if (open[i].f < open[bi].f) bi = i;
+    const cur = open.splice(bi, 1)[0];
+    const ck = key(cur.x, cur.y);
+    if (closed.has(ck)) continue;
+    closed.add(ck);
+    if (cur.x === tx && cur.y === ty) {
+      const path = [];
+      let k = ck;
+      while (k !== undefined) { path.push({ x: (k % COLS) * CELL + CELL / 2, y: Math.floor(k / COLS) * CELL + CELL / 2 }); k = came.get(k); }
+      return path.reverse();
+    }
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      if (!dx && !dy) continue;
+      const nx = cur.x + dx, ny = cur.y + dy;
+      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+      const nk = key(nx, ny);
+      if (closed.has(nk)) continue;
+      if (cellBlocked(nx, ny, def) && !(nx === tx && ny === ty)) continue;
+      const ng = g.get(ck) + (dx && dy ? 1.414 : 1);
+      if (ng < (g.get(nk) ?? Infinity)) {
+        g.set(nk, ng); came.set(nk, ck);
+        open.push({ x: nx, y: ny, f: ng + Math.hypot(tx - nx, ty - ny) });
       }
     }
   }
-    // goals past a wall are clamped to it; goals in pillars or hazards are dropped
-  for (const g of goals) {
-    g.x = Math.min(ARENA_W - BODY_RADIUS, Math.max(BODY_RADIUS, g.x));
-    g.y = Math.min(ARENA_H - BODY_RADIUS, Math.max(BODY_RADIUS, g.y));
-  }
-  const valid = goals.filter(g => !hazardAt(g, def.hazards, DANGER_DIST) && !blocked(g, def));
-  if (!valid.length) return null;
-  // best pull first, then the one the enemy reaches soonest
-  valid.sort((a, b) => (b.score - a.score) || (dist(a, round.enemy) - dist(b, round.enemy)));
-  return valid[0];
+  return null;
 }
 
 export function chooseEnemyMove(round) {
   const { enemy, rope, def } = round;
   const goal = pickGoal(round);
+  round.aiGoal = goal;
 
   let dir = { x: 0, y: 0 };
-  if (goal) {
-    let best = null, bestScore = -Infinity;
-    for (let i = 0; i < SAMPLES; i++) {
-      const a = (i / SAMPLES) * Math.PI * 2;
-      const q = { x: enemy.x + Math.cos(a) * RING, y: enemy.y + Math.sin(a) * RING };
-      if (hazardAt(q, def.hazards) || blocked(q, def)) continue;
-      // also reject spots whose straight path cuts a hazard
-      const mid = { x: (q.x + enemy.x) / 2, y: (q.y + enemy.y) / 2 };
-      if (hazardAt(mid, def.hazards)) continue;
-      let s = -dist(q, goal);
-      if (hazardAt(q, def.hazards, DANGER_DIST)) s -= 200;
-      if (s > bestScore) { bestScore = s; best = q; }
-    }
-    if (best && dist(enemy, goal) > 8) dir = norm(best.x - enemy.x, best.y - enemy.y);
+  if (goal && dist(enemy, goal) > 8) {
+    const path = findPath(def, enemy, goal);
+    const next = path && path.length > 2 ? path[2] : goal;
+    dir = norm(next.x - enemy.x, next.y - enemy.y);
   }
 
   let brace = false;

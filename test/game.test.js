@@ -58,3 +58,43 @@ test('enemy uses its own speed and mass, and cannot brace unless allowed', () =>
   assert.ok(r2.enemy.braceT > 0);
   assert.equal(r2.enemy.mass, 2);
 });
+
+import { ROUNDS, ROPE_LENGTH, BODY_RADIUS } from '../src/config.js';
+import { createCampaign, nextRound } from '../src/game.js';
+import { chooseEnemyMove } from '../src/enemy.js';
+
+test('there are 5 rounds', () => assert.equal(ROUNDS.length, 5));
+
+test('every round starts clear of hazards and pillars, rope not over-stretched', () => {
+  ROUNDS.forEach((d, i) => {
+    for (const p of [d.playerStart, d.enemyStart]) {
+      for (const h of d.hazards) assert.ok(Math.hypot(p.x - h.x, p.y - h.y) > h.r + BODY_RADIUS, `round ${i + 1} start in hazard`);
+      for (const c of d.pillars) assert.ok(Math.hypot(p.x - c.x, p.y - c.y) > c.r + BODY_RADIUS, `round ${i + 1} start in pillar`);
+    }
+    const gap = Math.hypot(d.playerStart.x - d.enemyStart.x, d.playerStart.y - d.enemyStart.y);
+    assert.ok(gap >= ROPE_LENGTH * 0.5 && gap <= ROPE_LENGTH, `round ${i + 1} gap ${gap}`);
+  });
+});
+
+test('campaign: win moves on, loss retries, round 5 win finishes', () => {
+  const c = createCampaign();
+  assert.equal(c.index, 0);
+  c.round.result = 'lose'; nextRound(c);
+  assert.equal(c.index, 0);
+  assert.equal(c.round.result, null);
+  c.round.result = 'win'; nextRound(c);
+  assert.equal(c.index, 1);
+  c.index = 4; c.round.result = 'win'; nextRound(c);
+  assert.equal(c.finished, true);
+});
+
+test('in every round the enemy beats a player who stands still', () => {
+  ROUNDS.forEach((d, i) => {
+    const r = createRound(d);
+    for (let s = 0; s < 60 * 20 && !r.result; s++) {
+      const m = chooseEnemyMove(r);
+      stepRound(r, still, m.dir, m.brace);
+    }
+    assert.equal(r.result, 'lose', `round ${i + 1}`);
+  });
+});

@@ -48,18 +48,22 @@ test('enemy braces when the rope drags it toward a close hazard', () => {
   assert.equal(chooseEnemyMove(r).brace, true);
 });
 
-test('smart enemy uses a pillar between it and the player', () => {
-  // hazard is behind a pillar from the player's view; dragging around the pillar
-  // pulls the player toward it.
+test('smart enemy picks a spot whose rope line misses every pillar', async () => {
+  const { pickGoal } = await import('../src/enemy.js');
   const r = createRound(base({
-    pillars: [{ x: 400, y: 200, r: 30 }],
-    hazards: [{ x: 400, y: 130, r: 35 }],
+    pillars: [{ x: 640, y: 270, r: 40 }, { x: 560, y: 180, r: 30 }],
+    hazards: [{ x: 420, y: 270, r: 35 }],
     playerStart: { x: 300, y: 270 },
-    enemyStart: { x: 480, y: 260 },
+    enemyStart: { x: 480, y: 360 },
     enemy: { speed: 150, mass: 1, canBrace: false, smart: true },
   }));
-  const { dir } = chooseEnemyMove(r);
-  assert.ok(Number.isFinite(dir.x) && Math.hypot(dir.x, dir.y) > 0.99);
+  const g = pickGoal(r);
+  assert.ok(g, 'has a goal');
+  for (const c of r.def.pillars) {
+    const dx = g.x - 300, dy = g.y - 270, len2 = dx * dx + dy * dy;
+    const t = Math.max(0, Math.min(1, ((c.x - 300) * dx + (c.y - 270) * dy) / len2));
+    assert.ok(Math.hypot(300 + dx * t - c.x, 270 + dy * t - c.y) >= c.r, `line hits pillar ${c.x}`);
+  }
 });
 
 test('enemy beats a player who stands still (dumb and smart)', async () => {

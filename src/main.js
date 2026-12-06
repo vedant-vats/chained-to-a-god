@@ -2,29 +2,26 @@
 import { ARENA_W, ARENA_H, BODY_RADIUS, ROPE_LENGTH, STEP } from './config.js';
 import { ropeLength } from './rope.js';
 import { isBracing, makeStepper } from './physics.js';
-import { createRound, stepRound } from './game.js';
+import { createCampaign, nextRound, stepRound } from './game.js';
 import { chooseEnemyMove } from './enemy.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
-const SANDBOX = {
-  pillars: [{ x: 330, y: 200, r: 40 }, { x: 630, y: 340, r: 40 }, { x: 480, y: 120, r: 22 }],
-  hazards: [{ x: 480, y: 430, r: 45 }, { x: 860, y: 110, r: 45 }],
-  playerStart: { x: 200, y: 360 },
-  enemyStart: { x: 408, y: 360 },
-  enemy: { speed: 150, mass: 1, canBrace: false, smart: false },
-};
-
-let round;
-const reset = () => { round = createRound(SANDBOX); };
-reset();
+let run = createCampaign();
+// R: after a result, go on (win) or retry (lose/draw). Mid-round: restart it.
+// After beating round 5: start a new run.
+function pressR() {
+  if (run.finished) { run = createCampaign(); return; }
+  if (!run.round.result) run.round.result = 'lose';
+  nextRound(run);
+}
 
 const keys = new Set();
 let bracePressed = false;
 addEventListener('keydown', e => {
   if (e.code === 'Space') { if (!e.repeat) bracePressed = true; e.preventDefault(); }
-  if (e.code === 'KeyR') reset();
+  if (e.code === 'KeyR' && !e.repeat) pressR();
   keys.add(e.code);
 });
 addEventListener('keyup', e => keys.delete(e.code));
@@ -39,14 +36,19 @@ function inputDir() {
 }
 
 function step() {
-  const ai = chooseEnemyMove(round);
-  stepRound(round, { dir: inputDir(), brace: bracePressed }, ai.dir, ai.brace);
+  const round = run.round;
+  if (!round.result) {
+    const ai = chooseEnemyMove(round);
+    stepRound(round, { dir: inputDir(), brace: bracePressed }, ai.dir, ai.brace);
+  }
   bracePressed = false;
 }
 
-const MESSAGES = { win: 'You win!', lose: 'You lose', draw: 'Draw' };
+const MESSAGES = { win: 'Round won!', lose: 'You got dragged in', draw: 'Draw' };
+const NEXT = { win: 'press R for the next round', lose: 'press R to retry', draw: 'press R to retry' };
 
 function draw() {
+  const round = run.round;
   const { def, player, enemy, rope } = round;
   ctx.clearRect(0, 0, ARENA_W, ARENA_H);
 
@@ -67,20 +69,29 @@ function draw() {
   ctx.fillStyle = '#aaa';
   ctx.font = '14px sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('WASD move   Space brace   R restart', 12, 22);
+  ctx.fillText('WASD move   Space brace   R restart   Drag the red enemy into a pit', 12, 22);
+  ctx.textAlign = 'right';
+  ctx.fillText(`Round ${run.index + 1} / 5`, ARENA_W - 12, 22);
+  ctx.textAlign = 'left';
   const cd = isBracing(player) ? 'BRACING' : player.braceCd > 0 ? `brace in ${player.braceCd.toFixed(1)}s` : 'brace ready';
   ctx.fillText(cd, 12, ARENA_H - 12);
 
-  if (round.result) {
-    ctx.fillStyle = '#000a';
-    ctx.fillRect(0, ARENA_H / 2 - 50, ARENA_W, 100);
-    ctx.fillStyle = '#fff';
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 40px sans-serif';
-    ctx.fillText(MESSAGES[round.result], ARENA_W / 2, ARENA_H / 2 + 5);
-    ctx.font = '16px sans-serif';
-    ctx.fillText('press R', ARENA_W / 2, ARENA_H / 2 + 35);
+  if (run.finished) {
+    banner('You beat all 5 rounds!', 'press R to play again');
+  } else if (round.result) {
+    banner(MESSAGES[round.result], round.result === 'win' && run.index === 4 ? 'press R' : NEXT[round.result]);
   }
+}
+
+function banner(title, sub) {
+  ctx.fillStyle = '#000a';
+  ctx.fillRect(0, ARENA_H / 2 - 50, ARENA_W, 100);
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 40px sans-serif';
+  ctx.fillText(title, ARENA_W / 2, ARENA_H / 2 + 5);
+  ctx.font = '16px sans-serif';
+  ctx.fillText(sub, ARENA_W / 2, ARENA_H / 2 + 35);
 }
 
 function drawBody(b, color) {
@@ -105,4 +116,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__tether = { get round() { return round; } };
+window.__tether = { get round() { return run.round; }, get run() { return run; } };

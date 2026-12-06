@@ -1,5 +1,5 @@
 // One round: player vs enemy on one layout. Pure logic, no drawing.
-import { ROPE_SEGMENTS, ROPE_ITERATIONS, STEP } from './config.js';
+import { ROPE_SEGMENTS, ROPE_ITERATIONS, STEP, ROUNDS } from './config.js';
 import { createRope, stepRope } from './rope.js';
 import {
   createBody, moveBody, tryBrace, tickBrace, applyRopePull,
@@ -40,4 +40,15 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP) {
 
 function settle({ player, enemy, def }) {
   for (const b of [player, enemy]) { pushBodyOutOfPillars(b, def.pillars); clampToArena(b); }
+}
+
+// The 5-round run. Win moves on; lose or draw replays the same round.
+export function createCampaign() {
+  return { index: 0, round: createRound(ROUNDS[0]), finished: false };
+}
+
+export function nextRound(c) {
+  if (c.round.result === 'win') c.index += 1;
+  if (c.index >= ROUNDS.length) { c.finished = true; c.index = ROUNDS.length - 1; return; }
+  c.round = createRound(ROUNDS[c.index]);
 }
