@@ -78,10 +78,11 @@ function toggleSound() { toggleMute(); }
 
 const keys = new Set();
 let bracePressed = false, usePressed = false, dashPressed = false;
+// Capture phase on window: runs before page-level handlers that browser extensions add on document or body.
+const GAME_KEYS = ['KeyW','KeyA','KeyS','KeyD','KeyE','KeyR','KeyB','KeyM','Space','ShiftLeft','ShiftRight','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 addEventListener('keydown', e => {
+  if (GAME_KEYS.includes(e.code) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); }
   unlockAudio(); startMusic();
-  // stop the page (e.g. itch.io around the game) scrolling while you play, held keys too
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) { keys.add(e.code); return; }
   if (e.code === 'KeyM') toggleSound();
   if (e.code === 'KeyB') toggleMusic();
@@ -92,8 +93,8 @@ addEventListener('keydown', e => {
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') dashPressed = true;
   if (e.code === 'KeyR') pressR();
   keys.add(e.code);
-});
-addEventListener('keyup', e => keys.delete(e.code));
+}, true);
+addEventListener('keyup', e => keys.delete(e.code), true);
 addEventListener('blur', () => keys.clear());
 // Mouse and touch. Positions are turned into game units (the canvas is scaled to the window).
 const toGame = e => {
@@ -279,4 +280,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // test hook, only with #debug in the address
-if (location.hash.includes('debug')) window.__tether = { get round() { return run.round; }, get run() { return run; }, fx, menu, touch, get mode() { return mode; }, get intro() { return intro; } };
+if (location.hash.includes('debug')) window.__tether = { get round() { return run.round; }, get run() { return run; }, fx, menu, touch, keys, get mode() { return mode; }, get intro() { return intro; } };
