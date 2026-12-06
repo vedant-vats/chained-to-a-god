@@ -99,30 +99,42 @@ export function meander(ctx, x, y, n, color) {
   ctx.stroke();
 }
 
-// ---------- background (drawn once) ----------
+// ---------- render scale (sharp on any screen) ----------
+// The game is laid out in 960 x 540 units; the canvas is as many real pixels as the
+// screen gives it. Cached pictures are drawn at that scale so they stay sharp.
+let SCALE = 1;
+export const getScale = () => SCALE;
+export function setScale(s) { SCALE = s; }
+export function makeLayer() {
+  const c = document.createElement('canvas');
+  c.width = Math.round(ARENA_W * SCALE); c.height = Math.round(ARENA_H * SCALE);
+  const g = c.getContext('2d'); g.scale(SCALE, SCALE);
+  return { c, g };
+}
+
+// ---------- background (drawn once per scale) ----------
 const fields = {};
 function background(key) {
+  key = `${key}@${SCALE}`;
   if (fields[key] || typeof document === 'undefined') return fields[key] ?? null;
-  const c = document.createElement('canvas');
-  c.width = ARENA_W; c.height = ARENA_H;
-  const g = c.getContext('2d');
-  g.fillStyle = T.field; g.fillRect(0, 0, c.width, c.height);
+  const { c, g } = makeLayer();
+  g.fillStyle = T.field; g.fillRect(0, 0, ARENA_W, ARENA_H);
   const rand = seeded(21);
   for (let i = 0; i < 4200; i++) {
     g.fillStyle = `rgba(${T.grainRGB},${0.012 + rand() * 0.035})`;
-    g.fillRect(rand() * c.width, rand() * c.height, 1 + rand() * 1.5, 1 + rand() * 1.5);
+    g.fillRect(rand() * ARENA_W, rand() * ARENA_H, 1 + rand() * 1.5, 1 + rand() * 1.5);
   }
   g.lineWidth = 0.6;
   for (let i = 0; i < 90; i++) {
-    const x = rand() * c.width, y = rand() * c.height, a = rand() * Math.PI, l = 8 + rand() * 26;
+    const x = rand() * ARENA_W, y = rand() * ARENA_H, a = rand() * Math.PI, l = 8 + rand() * 26;
     g.strokeStyle = `rgba(${T.grainRGB},${0.03 + rand() * 0.04})`;
     g.beginPath(); g.moveTo(x, y);
     g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + rand() * 4, y + Math.sin(a) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l);
     g.stroke();
   }
-  const v = g.createRadialGradient(c.width / 2, c.height / 2, c.height * 0.3, c.width / 2, c.height / 2, c.width * 0.62);
+  const v = g.createRadialGradient(ARENA_W / 2, ARENA_H / 2, ARENA_H * 0.3, ARENA_W / 2, ARENA_H / 2, ARENA_W * 0.62);
   v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.28)');
-  g.fillStyle = v; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = v; g.fillRect(0, 0, ARENA_W, ARENA_H);
   fields[key] = c;
   return c;
 }
@@ -487,7 +499,7 @@ export function render(ctx, run, fx) {
   ctx.clearRect(0, 0, ARENA_W, ARENA_H);
   ctx.translate(fx.shakeX, fx.shakeY);
   const bg = background(def.theme ?? 'greek');
-  if (bg) ctx.drawImage(bg, 0, 0); else { ctx.fillStyle = T.field; ctx.fillRect(0, 0, ARENA_W, ARENA_H); }
+  if (bg) ctx.drawImage(bg, 0, 0, ARENA_W, ARENA_H); else { ctx.fillStyle = T.field; ctx.fillRect(0, 0, ARENA_W, ARENA_H); }
 
   for (const sl of def.slicks ?? []) {   // spilled wine: slippery puddles
     // pale glossy sheen with a dashed edge: clearly not the dark, deadly vats

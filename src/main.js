@@ -4,13 +4,26 @@ import { ARENA_W, ARENA_H, STEP, ROUNDS } from './config.js';
 import { makeStepper } from './physics.js';
 import { createCampaign, startRound, stepRound } from './game.js';
 import { chooseEnemyMove } from './enemy.js';
-import { render, banner, roundIntro, tutorial, GREEK } from './draw.js';
+import { render, banner, roundIntro, tutorial, GREEK, setScale } from './draw.js';
 import { sfx, toggleMute, toggleMusic, unlockAudio, isMuted, isMusicMuted } from './sound.js';
 import { startMusic, sting } from './music.js';
 import { createMenu, drawMenu, drawButtons, ledgeAt, buttonAt, unlocked, saveCleared, addAttempt } from './menu.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+
+// Fit the window at 16:9 and draw at the screen's real pixel density, so it stays sharp.
+function resize() {
+  const w = Math.min(innerWidth, innerHeight * 16 / 9), h = w * 9 / 16;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.width = `${Math.round(w)}px`; canvas.style.height = `${Math.round(h)}px`;
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  const s = canvas.width / ARENA_W;
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  setScale(s);
+}
+resize();
+addEventListener('resize', resize);
 
 let run = createCampaign();
 const fx = { shakeX: 0, shakeY: 0, shake: 0, t: 0, particles: [], fall: null, freeze: 0 };
@@ -39,7 +52,10 @@ function toMenu() {
 
 function pressR() {
   if (mode !== 'play') return;
-  if (run.round.result === 'win') { toMenu(); return; }   // won: back to Olympus to climb on
+  if (run.round.result === 'win') {                          // won: straight on to the next god
+    if (run.index >= ROUNDS.length - 1) { toMenu(); return; } // beat Zeus: back to the summit
+    begin(run.index + 1); return;
+  }
   startRound(run, run.index);                               // lost, drew, or mid-round: retry
   addAttempt(menu, run.index);
   resetFx();
@@ -200,7 +216,7 @@ function draw() {
   const ready = round.result && (!fx.fall || fx.fall.t > 0.8);
   if (!ready) return;
   const last = run.index === ROUNDS.length - 1;
-  if (round.result === 'win') banner(ctx, last ? 'CHAMPION OF OLYMPUS' : MESSAGES.win, last ? 'Zeus has fallen  ·  press R' : 'press R to climb on');
+  if (round.result === 'win') banner(ctx, last ? 'CHAMPION OF OLYMPUS' : MESSAGES.win, last ? 'Zeus has fallen  ·  press R' : `R  next: ${ROUNDS[run.index + 1].god}   ·   ESC  the climb`);
   else banner(ctx, MESSAGES[round.result], 'R retry  ·  ESC back to Olympus');
 }
 

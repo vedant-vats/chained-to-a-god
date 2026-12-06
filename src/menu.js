@@ -1,7 +1,7 @@
 // The climb: a craggy spire rising out of the clouds, switchback stairs,
 // one terrace and shrine per god, the temple of Zeus on the summit.
 import { ARENA_W, ARENA_H, ROUNDS } from './config.js';
-import { GREEK, blob, ring, stroke, write, meander, seeded } from './draw.js';
+import { GREEK, blob, ring, stroke, write, meander, seeded, getScale, makeLayer } from './draw.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
 const C = { ink: '#0e0a08', cream: '#e8d6b5', gold: '#cfa65a', red: '#a8382a', clay: '#b9744f', soft: 'rgba(232,214,181,0.62)' };
@@ -74,11 +74,11 @@ function cloud(g, x, y, w, a, seed) {
 }
 
 // sky, far clouds and the spire never change: draw them once
-let backdrop = null;
+let backdrop = null, backdropScale = 0;
 function makeBackdrop() {
-  if (backdrop || typeof document === 'undefined') return backdrop;
-  const c = document.createElement('canvas'); c.width = ARENA_W; c.height = ARENA_H;
-  const g = c.getContext('2d');
+  if ((backdrop && backdropScale === getScale()) || typeof document === 'undefined') return backdrop;
+  const { c, g } = makeLayer();
+  backdropScale = getScale();
   const sky = g.createLinearGradient(0, 0, 0, ARENA_H);
   sky.addColorStop(0, '#1c2233'); sky.addColorStop(0.6, '#2e2a33'); sky.addColorStop(1, '#4a3530');
   g.fillStyle = sky; g.fillRect(0, 0, ARENA_W, ARENA_H);
@@ -172,7 +172,7 @@ function helpPage(ctx) {
 
 export function drawMenu(ctx, menu, t, musicMuted, soundMuted) {
   const bg = makeBackdrop();
-  if (bg) ctx.drawImage(bg, 0, 0); else { ctx.fillStyle = '#1c2233'; ctx.fillRect(0, 0, ARENA_W, ARENA_H); }
+  if (bg) ctx.drawImage(bg, 0, 0, ARENA_W, ARENA_H); else { ctx.fillStyle = '#1c2233'; ctx.fillRect(0, 0, ARENA_W, ARENA_H); }
 
   // stairs: climbed flights in gold, the rest pale
   for (let i = 0; i < LEDGES.length - 1; i++) {
