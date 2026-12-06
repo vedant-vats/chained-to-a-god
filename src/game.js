@@ -45,6 +45,8 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUs
   const reel = reelT > 0 ? REEL_AMOUNT * Math.min(1, (REEL_TIME - reelT) / (REEL_TIME / 3)) : 0;
   setRopeLength(rope, Math.max(ROPE_MIN - reel, ROPE_LENGTH - shrink - reel));
   stepRope(rope, player, enemy, def.pillars, ROPE_ITERATIONS);
+  // tight = stretched to its length, measured before the pull fixes it up
+  round.tight = ropeLength(rope) >= rope.maxLen - 1;
   const before = [player.x, player.y, enemy.x, enemy.y];
   applyRopePull(player, enemy, rope);
   const moved = Math.hypot(player.x - before[0], player.y - before[1]) + Math.hypot(enemy.x - before[2], enemy.y - before[3]);
@@ -71,8 +73,8 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUs
 
 // A tight rope bent round a pillar wears it down; at CRUMBLE_TIME it breaks.
 // Stops "hug a pillar and nobody can ever drag you" stalemates.
-function wearPillars({ rope, def, events }, dt) {
-  if (ropeLength(rope) < rope.maxLen - 1) return; // slack: no wear
+function wearPillars({ rope, def, events, tight }, dt) {
+  if (!tight) return; // slack: no wear
   const pts = rope.points;
   for (const c of def.pillars) {
     let touching = false;

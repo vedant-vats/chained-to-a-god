@@ -7,9 +7,9 @@ export const ROPE_SEGMENTS = 20;
 export const ROPE_ITERATIONS = 12;   // constraint passes per step
 export const ROPE_DAMPING = 0.9;     // how much rope swing carries over
 
-export const PLAYER_SPEED = 280;     // px per second
+export const PLAYER_SPEED = 330;     // px per second
 export const PLAYER_MASS = 1;
-export const ACCEL = 7;             // how fast you reach your walking speed (per second); lower = slidier
+export const ACCEL = 14;             // how fast you reach your walking speed (per second); lower = slidier
 export const MAX_SPEED = 700;       // px per second, yanks included
 export const BODY_RADIUS = 18;
 
@@ -36,31 +36,31 @@ export const ROUNDS = [
     pillars: [{ x: 480, y: 130, r: 45 }],
     hazards: [{ x: 480, y: 300, r: 50 }, { x: 820, y: 140, r: 40 }],
     playerStart: { x: 160, y: 300 }, enemyStart: { x: 380, y: 420 },
-    enemy: { speed: 190, mass: 1, canBrace: false, smart: false },
+    enemy: { speed: 225, mass: 1, canBrace: false, smart: false },
   },
   { // 2: two pillars, enemy starts using them
     pillars: [{ x: 360, y: 160, r: 40 }, { x: 620, y: 400, r: 40 }],
     hazards: [{ x: 560, y: 250, r: 45 }, { x: 200, y: 460, r: 40 }],
     playerStart: { x: 150, y: 200 }, enemyStart: { x: 380, y: 300 },
-    enemy: { speed: 225, mass: 1, canBrace: false, smart: true },
+    enemy: { speed: 265, mass: 1, canBrace: false, smart: true },
   },
   { // 3: hazard in the middle, enemy can brace
     pillars: [{ x: 260, y: 150, r: 40 }, { x: 700, y: 150, r: 40 }, { x: 480, y: 420, r: 40 }],
     hazards: [{ x: 480, y: 250, r: 55 }],
     playerStart: { x: 200, y: 300 }, enemyStart: { x: 420, y: 380 },
-    enemy: { speed: 240, mass: 1.5, canBrace: true, smart: false },
+    enemy: { speed: 285, mass: 1.5, canBrace: true, smart: false },
   },
   { // 4: two pits in a row, three pillars
     pillars: [{ x: 300, y: 270, r: 40 }, { x: 660, y: 170, r: 40 }, { x: 660, y: 380, r: 40 }],
     hazards: [{ x: 480, y: 270, r: 45 }, { x: 820, y: 270, r: 45 }],
     playerStart: { x: 150, y: 270 }, enemyStart: { x: 360, y: 140 },
-    enemy: { speed: 260, mass: 1.5, canBrace: true, smart: true },
+    enemy: { speed: 305, mass: 1.5, canBrace: true, smart: true },
   },
   { // 5: four pillars, three pits
     pillars: [{ x: 320, y: 180, r: 35 }, { x: 640, y: 180, r: 35 }, { x: 320, y: 360, r: 35 }, { x: 640, y: 360, r: 35 }],
     hazards: [{ x: 480, y: 270, r: 45 }, { x: 160, y: 100, r: 45 }, { x: 800, y: 440, r: 45 }],
     playerStart: { x: 160, y: 270 }, enemyStart: { x: 400, y: 270 },
-    enemy: { speed: 275, mass: 2, canBrace: true, smart: true },
+    enemy: { speed: 325, mass: 2, canBrace: true, smart: true },
   },
 ];
 

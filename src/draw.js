@@ -279,8 +279,7 @@ export function render(ctx, run, fx) {
   for (const c of def.pillars) drawColumn(ctx, c, fx.t);
   if (round.pickup) drawPickup(ctx, round.pickup, fx.t);
 
-  const len = rope.points.reduce((s, p, i, a) => (i ? s + Math.hypot(p.x - a[i - 1].x, p.y - a[i - 1].y) : 0), 0);
-  drawChain(ctx, rope, len >= rope.maxLen - 1 ? 1 : 0);
+  drawChain(ctx, rope, round.tight ? 1 : 0);
 
   // a fighter falling into a pit shrinks and spins down
   const fall = fx.fall;

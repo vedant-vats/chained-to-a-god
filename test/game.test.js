@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRound, stepRound } from '../src/game.js';
+import { ropeLength } from '../src/rope.js';
 
 const still = { dir: { x: 0, y: 0 }, brace: false };
 const def = (over = {}) => ({
@@ -120,12 +121,22 @@ const hugDef = (y = 330) => ({
   enemy: { speed: 150, mass: 1, canBrace: false, smart: false },
 });
 
+// Walk both bodies up the sides of the pillar until the chain is tight under it,
+// then hold them there (someone hugging a column while the other pulls).
+function wrapAndHold(r, secs, onStep = () => {}) {
+  const up = { dir: { x: 0, y: -1 }, brace: false };
+  for (let i = 0; i < 60 && ropeLength(r.rope) < r.rope.maxLen - 1; i++) { stepRound(r, up, { x: 0, y: -1 }, false); onStep(); }
+  const hold = [230, 150, 370, 150]; // well above the pillar: the chain under it is stretched
+  for (let i = 0; i < Math.ceil(secs * 60); i++) {
+    stepRound(r, up, { x: 0, y: -1 }, false);
+    onStep();
+    [r.player.x, r.player.y, r.enemy.x, r.enemy.y] = hold;
+  }
+}
+
 test('a pillar under rope tension for CRUMBLE_TIME breaks', () => {
   const r = createRound(hugDef());
-  const steps = Math.ceil((CRUMBLE_TIME + 2) * 60); // rope needs ~1 s to go tight
-  for (let i = 0; i < steps; i++) {
-    stepRound(r, { dir: { x: 0, y: -1 }, brace: false }, { x: 0, y: -1 }, false); // both walk up: tight
-  }
+  wrapAndHold(r, CRUMBLE_TIME + 0.5);
   assert.equal(r.def.pillars.length, 0, 'pillar gone');
 });
 
@@ -156,10 +167,7 @@ test('rope starts shrinking at SHRINK_START and stops at ROPE_MIN', () => {
 test('events: crumbling pillar emits crumble, falling emits fall', () => {
   const r = createRound(hugDef());
   const seen = [];
-  for (let i = 0; i < 60 * (CRUMBLE_TIME + 2); i++) {
-    stepRound(r, { dir: { x: 0, y: -1 }, brace: false }, { x: 0, y: -1 }, false);
-    seen.push(...r.events); r.events.length = 0;
-  }
+  wrapAndHold(r, CRUMBLE_TIME + 0.5, () => { seen.push(...r.events); r.events.length = 0; });
   assert.ok(seen.some(e => e.type === 'crumble' && e.x === 300 && e.y === 270));
   assert.ok(seen.some(e => e.type === 'yank' && e.strength > 0));
 
