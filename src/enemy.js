@@ -203,7 +203,7 @@ function chargeState(round, goal) {
   }
   if (ai.state === 'cooldown') {
     ai.state = 'normal';
-    const cry = def.twists?.includes('warcry') ? TWISTS.warcry.cooldownMult : 1;
+    const cry = def.twists?.includes('warcry') ? (def.tune?.warcry?.cooldownMult ?? TWISTS.warcry.cooldownMult) : 1;
     ai.cd = (CHARGE.cooldown + ((round.rand ? round.rand() : 0.5) - 0.5) * 2 * CHARGE.jitter) * cry;
   }
   return ai;

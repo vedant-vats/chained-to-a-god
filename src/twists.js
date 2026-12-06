@@ -1,12 +1,15 @@
-// Arena twists, one or two per god round: gusts, orbit, breathe, lightning.
+// Arena twists, one or two per god round: wine, gusts, orbit, breathe, lightning.
 // (war cry lives in enemy.js: it only changes how often the enemy charges.)
 import { TWISTS, CRUMBLE_TIME, ARENA_W, ARENA_H } from './config.js';
 
 const has = (round, t) => round.def.twists?.includes(t);
+// a round can tune a twist: def.tune = { breathe: { amount: 0.25 } }
+export const tw = (round, t) => ({ ...TWISTS[t], ...(round.def.tune?.[t] ?? {}) });
 
 export function initTwists(round) {
   round.gust = { phase: 'idle', t: TWISTS.gusts.every, dx: 0, dy: 0 };
   round.bolt = { phase: 'idle', t: TWISTS.lightning.every, x: 0, y: 0 };
+  round.stumble = { t: TWISTS.wine.stumbleMax, active: 0, dx: 0, dy: 0 };
   for (const h of round.def.hazards) h.baseR = h.r;
 }
 
@@ -15,8 +18,27 @@ export function initTwists(round) {
 export function stepTwists(round, dt) {
   const { player, enemy, def, events } = round;
 
+  if (has(round, 'wine')) {
+    // spilled wine: you slide on it (slow to turn); and the god stumbles now and then
+    const Wn = tw(round, 'wine');
+    for (const b of [player, enemy]) {
+      b.accelMult = (def.slicks ?? []).some(s => Math.hypot(b.x - s.x, b.y - s.y) < s.r) ? Wn.slickAccel : 1;
+    }
+    const st = round.stumble;
+    if (st.active > 0) st.active -= dt;
+    else {
+      st.t -= dt;
+      if (st.t <= 0) {
+        const a = round.rand() * Math.PI * 2;
+        st.dx = Math.cos(a); st.dy = Math.sin(a); st.active = Wn.stumbleTime;
+        st.t = Wn.stumbleMin + round.rand() * (Wn.stumbleMax - Wn.stumbleMin);
+        events.push({ type: 'stumble', x: enemy.x, y: enemy.y });
+      }
+    }
+  }
+
   if (has(round, 'gusts')) {
-    const G = TWISTS.gusts, g = round.gust;
+    const G = tw(round, 'gusts'), g = round.gust;
     g.t -= dt;
     if (g.phase === 'idle' && g.t <= 0) {
       const a = round.rand() * Math.PI * 2;
@@ -32,7 +54,7 @@ export function stepTwists(round, dt) {
   }
 
   if (has(round, 'orbit')) {
-    const O = TWISTS.orbit, a = O.speed * dt, c = Math.cos(a), s = Math.sin(a);
+    const O = tw(round, 'orbit'), a = O.speed * dt, c = Math.cos(a), s = Math.sin(a);
     for (const p of def.pillars) {
       if (p.stake) continue;
       const dx = p.x - O.cx, dy = p.y - O.cy;
@@ -41,17 +63,19 @@ export function stepTwists(round, dt) {
   }
 
   if (has(round, 'breathe')) {
-    const B = TWISTS.breathe, k = 1 + B.amount * Math.sin((round.time / B.period) * Math.PI * 2);
+    const B = tw(round, 'breathe'), k = 1 + B.amount * Math.sin((round.time / B.period) * Math.PI * 2);
     for (const h of def.hazards) h.r = h.baseR * k;
   }
 
   if (has(round, 'lightning')) {
-    const L = TWISTS.lightning, b = round.bolt;
+    const L = tw(round, 'lightning'), b = round.bolt;
     b.t -= dt;
     if (b.phase === 'idle' && b.t <= 0) {
-      // usually aimed near the player, sometimes anywhere
-      if (round.rand() < L.nearPlayer) {
-        b.x = player.x + (round.rand() - 0.5) * 120; b.y = player.y + (round.rand() - 0.5) * 120;
+      // aimed near the player, near the enemy, or anywhere: Zeus hits both sides
+      const roll = round.rand();
+      const who = roll < L.nearPlayer ? player : roll < L.nearPlayer + L.nearEnemy ? enemy : null;
+      if (who) {
+        b.x = who.x + (round.rand() - 0.5) * 120; b.y = who.y + (round.rand() - 0.5) * 120;
       } else {
         b.x = 60 + round.rand() * (ARENA_W - 120); b.y = 60 + round.rand() * (ARENA_H - 120);
       }

@@ -39,7 +39,7 @@ export function moveBody(body, dir, dt) {
   const speed = body.speed * (body.speedMult ?? 1) * (isBracing(body) ? BRACE_SPEED_MULT : 1) * Math.min(1, len);
   const tx = len < 1e-9 ? 0 : (dir.x / len) * speed;
   const ty = len < 1e-9 ? 0 : (dir.y / len) * speed;
-  const k = Math.min(1, ACCEL * dt);
+  const k = Math.min(1, ACCEL * (body.accelMult ?? 1) * dt); // accelMult < 1 on slippery floor
   body.vx += (tx - body.vx) * k;
   body.vy += (ty - body.vy) * k;
   body.x += body.vx * dt;

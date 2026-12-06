@@ -89,3 +89,37 @@ test('Kratos: the chain tightens faster', () => {
   run(a, 12); run(b, 12);
   assert.ok(b.rope.maxLen < a.rope.maxLen - 10, `${b.rope.maxLen} vs ${a.rope.maxLen}`);
 });
+
+test('wine: slick floor makes you slide (slow to change direction)', () => {
+  const mk = slick => createRound(base(slick ? ['wine'] : [], { slicks: [{ x: 200, y: 300, r: 80 }] }), 9);
+  const turn = r => {
+    for (let i = 0; i < 20; i++) stepRound(r, { dir: { x: 0, y: -1 }, brace: false }, { x: 0, y: 0 }, false);
+    for (let i = 0; i < 6; i++) stepRound(r, { dir: { x: 0, y: 1 }, brace: false }, { x: 0, y: 0 }, false);
+    return r.player.vy; // still moving up (negative) if sliding
+  };
+  assert.ok(turn(mk(true)) < -60 && turn(mk(false)) > 0, 'slick floor keeps your momentum');
+});
+
+test('wine: the enemy stumbles now and then', () => {
+  const r = createRound(base(['wine'], { slicks: [] }), 10);
+  let stumbled = false;
+  for (let i = 0; i < 60 * 12; i++) {
+    stepRound(r, still, { x: 0, y: 0 }, false);
+    if (r.events.some(e => e.type === 'stumble')) stumbled = true;
+    r.events.length = 0;
+  }
+  assert.ok(stumbled);
+});
+
+test('lightning can be aimed at either fighter', () => {
+  const r = createRound(base(['lightning']), 11);
+  const near = { player: 0, enemy: 0 };
+  for (let i = 0; i < 60 * 40; i++) {
+    stepRound(r, still, { x: 0, y: 0 }, false);
+    const w = r.events.find(e => e.type === 'boltWarn');
+    if (w) near[Math.hypot(w.x - r.player.x, w.y - r.player.y) < Math.hypot(w.x - r.enemy.x, w.y - r.enemy.y) ? 'player' : 'enemy']++;
+    r.events.length = 0;
+    if (r.result) break;
+  }
+  assert.ok(near.player > 0 && near.enemy > 0, JSON.stringify(near));
+});

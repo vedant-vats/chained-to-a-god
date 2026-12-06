@@ -148,9 +148,10 @@ test('a slack rope touching a pillar does not wear it', () => {
 });
 
 test('crumbling never changes the shared round definitions', () => {
+  const before = ROUNDS[0].pillars.length;
   const r = createRound(ROUNDS[0]);
   r.def.pillars.pop();
-  assert.equal(ROUNDS[0].pillars.length, 1);
+  assert.equal(ROUNDS[0].pillars.length, before);
 });
 
 test('rope starts shrinking at SHRINK_START and stops at ROPE_MIN', () => {

@@ -14,8 +14,18 @@ const play = (r, secs, policy, onStep = () => {}) => {
 };
 const flee = r => ({ x: r.player.x - r.enemy.x, y: r.player.y - r.enemy.y });
 
+// a fixed arena (not a live round) so tuning rounds can't break these checks
+const ARENA = {
+  god: 'TEST', theme: 'road', hint: '', twists: [],
+  pillars: [{ x: 360, y: 160, r: 40 }, { x: 620, y: 400, r: 40 }],
+  hazards: [{ x: 560, y: 250, r: 45 }, { x: 200, y: 460, r: 40 }],
+  playerStart: { x: 150, y: 200 }, enemyStart: { x: 380, y: 300 },
+  enemy: { speed: 265, mass: 1, canBrace: false, smart: true, charge: true },
+};
+
+
 test('charge goes tell -> run at the player -> sprint away -> snap', () => {
-  const r = createRound(ROUNDS[1], 51);
+  const r = createRound(ARENA, 51);
   const seen = [];
   let snap = null;
   for (let s = 0; s < 60 * 12 && !r.result; s++) {
@@ -31,8 +41,8 @@ test('charge goes tell -> run at the player -> sprint away -> snap', () => {
   assert.ok(snap && snap.enemySnapT > 0, 'enemy plants its feet at the snap');
 });
 
-test('no charge in round 1, and none when switched off', () => {
-  const r = createRound(ROUNDS[0], 52);
+test('no charge when the round says so, and none when switched off', () => {
+  const r = createRound({ ...ROUNDS[0], enemy: { ...ROUNDS[0].enemy, charge: false } }, 52);
   play(r, 15, flee, x => assert.equal(x.ai.state, 'normal'));
   CHARGE.on = false;
   try {
@@ -42,7 +52,7 @@ test('no charge in round 1, and none when switched off', () => {
 });
 
 test('no new charge during cooldown', () => {
-  const r = createRound(ROUNDS[1], 54);
+  const r = createRound(ARENA, 54);
   const starts = [];
   let prev = 'normal';
   play(r, 30, flee, x => {
@@ -60,12 +70,15 @@ test('the run-up never heads into a pit or pillar', () => {
     for (let k = 0; k < 6; k++) {
       // twists off: wind or lightning may fairly push the enemy in; this checks the run-up only
       const r = createRound({ ...d, twists: [], playerStart: { x: d.playerStart.x, y: d.playerStart.y + (k - 3) * 10 } }, 60 + k);
+      let stateAtEnd = null;
       play(r, 20, flee, x => {
         if (x.ai.state === 'approach') {
           for (const h of x.def.hazards) assert.ok(Math.hypot(x.ai.runTo.x - h.x, x.ai.runTo.y - h.y) >= h.r, 'run-up spot in a pit');
         }
+        if (x.result) stateAtEnd = x.ai.state;
       });
-      assert.notEqual(r.result, 'win', 'enemy should not throw itself in while fleeing player only runs');
+      // losing a tug-of-war into a pit is fair; running itself into one is not
+      if (r.result === 'win') assert.ok(!['approach', 'charge'].includes(stateAtEnd), `fell during ${stateAtEnd}`);
     }
   }
 });

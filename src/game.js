@@ -42,7 +42,8 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUs
   const p0 = [player.x, player.y], e0 = [enemy.x, enemy.y];
   stepTwists(round, dt);
   moveBody(player, input.dir, dt);
-  moveBody(enemy, enemyDir, dt);
+  // a stumbling god (Dionysus) lurches the wrong way for a moment
+  moveBody(enemy, round.stumble?.active > 0 ? { x: round.stumble.dx, y: round.stumble.dy } : enemyDir, dt);
   settle(round);
   const shrink = Math.max(0, round.time - SHRINK_START) * (def.shrinkRate ?? SHRINK_RATE);
   // Reel pulls the rope in over the first third of a second, then holds
