@@ -4,9 +4,9 @@ import {
   ROPE_LENGTH, CRUMBLE_TIME, SHRINK_START, SHRINK_RATE, ROPE_MIN, REEL_AMOUNT, REEL_TIME,
 } from './config.js';
 import { initPickups, tickPickups, usePickup } from './pickups.js';
-import { createRope, stepRope, ropeLength, setRopeLength } from './rope.js';
+import { createRope, stepRope, relaxRope, ropeLength, setRopeLength } from './rope.js';
 import {
-  createBody, moveBody, tryBrace, tickBrace, applyRopePull,
+  createBody, moveBody, updateVelocity, tryBrace, tickBrace, applyRopePull,
   clampToArena, pushBodyOutOfPillars, inHazard,
 } from './physics.js';
 
@@ -35,6 +35,7 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUs
   tickBrace(enemy, dt);
   for (const b of [player, enemy]) b.reelT = Math.max(0, b.reelT - dt);
 
+  const p0 = [player.x, player.y], e0 = [enemy.x, enemy.y];
   moveBody(player, input.dir, dt);
   moveBody(enemy, enemyDir, dt);
   settle(round);
@@ -49,6 +50,9 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUs
   const moved = Math.hypot(player.x - before[0], player.y - before[1]) + Math.hypot(enemy.x - before[2], enemy.y - before[3]);
   if (moved > 0.5) round.events.push({ type: 'yank', strength: moved });
   settle(round);
+  relaxRope(rope, player, enemy, def.pillars, ROPE_ITERATIONS); // chain keeps up after a yank
+  updateVelocity(player, p0[0], p0[1], dt);
+  updateVelocity(enemy, e0[0], e0[1], dt);
   wearPillars(round, dt);
   tickPickups(round, dt);
 

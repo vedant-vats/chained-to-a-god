@@ -45,8 +45,13 @@ const inArena = p =>
 // (or toward the pillar it bends round). Stand past a hazard, on the far side
 // from the player, far enough that the player is dragged across it.
 // Each goal has a score = how straight the player's path runs through the hazard.
+// where the player will be in a moment (they slide now that bodies have momentum)
+const LEAD = 0.25;
+const ahead = p => ({ x: p.x + (p.vx || 0) * LEAD, y: p.y + (p.vy || 0) * LEAD });
+
 function goalsFor(round, h, needCross = true) {
-  const { player, def } = round;
+  const { def } = round;
+  const player = ahead(round.player);
   const out = [];
   const toH = norm(h.x - player.x, h.y - player.y);
   // The player is pulled toward the goal and stops a rope length short of it.
@@ -91,7 +96,7 @@ export function pickGoal(round) {
   if (!best) {
     // nothing drags the player across a hazard from here yet:
     // drag them toward the nearest one and try again as they get closer.
-    const h = nearest(def.hazards, round.player);
+    const h = nearest(def.hazards, ahead(round.player));
     best = h ? bestOf(goalsFor(round, h, false), enemy) : null;
     bestH = def.hazards.indexOf(h);
   }
@@ -158,6 +163,9 @@ export function chooseEnemyMove(round) {
     const path = findPath(def, enemy, goal);
     const next = path && path.length > 2 ? path[2] : goal;
     dir = norm(next.x - enemy.x, next.y - enemy.y);
+    // ease in so momentum doesn't carry it past the spot
+    const ease = Math.min(1, dist(enemy, goal) / 15);
+    dir = { x: dir.x * ease, y: dir.y * ease };
   }
 
   // is the rope dragging the enemy toward a pit that is close?

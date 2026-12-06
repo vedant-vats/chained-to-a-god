@@ -55,6 +55,14 @@ export function stepRope(rope, a, b, pillars, iterations) {
     p.x += vx; p.y += vy;
   }
 
+  relaxRope(rope, a, b, pillars, iterations);
+}
+
+// Fit the chain between its ends without moving it forward in time.
+// Run again after the bodies jump (a yank), so the chain keeps up with them.
+export function relaxRope(rope, a, b, pillars, iterations) {
+  const pts = rope.points;
+  const last = pts.length - 1;
   for (let k = 0; k < iterations; k++) {
     pin(pts[0], a);
     pin(pts[last], b);

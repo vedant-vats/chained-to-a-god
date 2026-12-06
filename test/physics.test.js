@@ -73,3 +73,42 @@ test('inHazard is true at centre, false just outside', () => {
   assert.equal(inHazard(createBody(300, 300), hz), true);
   assert.equal(inHazard(createBody(331, 300), hz), false);
 });
+
+import { MAX_SPEED } from '../src/config.js';
+import { createRound, stepRound } from '../src/game.js';
+
+const flat = (over = {}) => ({
+  pillars: [], hazards: [{ x: 900, y: 500, r: 10 }],
+  playerStart: { x: 300, y: 270 }, enemyStart: { x: 450, y: 270 },
+  enemy: { speed: 150, mass: 1, canBrace: false, smart: false }, ...over,
+});
+const stay = { dir: { x: 0, y: 0 }, brace: false };
+
+test('momentum: you slide a little after letting go', () => {
+  const r = createRound(flat());
+  for (let i = 0; i < 30; i++) stepRound(r, { dir: { x: 0, y: -1 }, brace: false }, { x: 0, y: 0 }, false);
+  const y0 = r.player.y;
+  stepRound(r, stay, { x: 0, y: 0 }, false);
+  const slide = y0 - r.player.y;
+  assert.ok(slide > 1, `slid ${slide}`);
+  for (let i = 0; i < 40; i++) stepRound(r, stay, { x: 0, y: 0 }, false);
+  assert.ok(Math.hypot(r.player.vx, r.player.vy) < 5, 'comes to rest');
+});
+
+test('momentum: a yanked body keeps moving after the yank', () => {
+  // stretched start: first step yanks the enemy left toward the player
+  const r = createRound(flat({ enemyStart: { x: 300 + 260 + 60, y: 270 } }));
+  stepRound(r, stay, { x: 0, y: 0 }, false);
+  assert.ok(r.enemy.vx < -100, `enemy vx ${r.enemy.vx}`);
+  const x1 = r.enemy.x;
+  stepRound(r, stay, { x: 0, y: 0 }, false);
+  assert.ok(r.enemy.x < x1 - 1, 'still flying left');
+});
+
+test('momentum: speed never passes MAX_SPEED', () => {
+  const r = createRound(flat({ enemyStart: { x: 300 + 260 + 200, y: 270 } }));
+  for (let i = 0; i < 5; i++) {
+    stepRound(r, stay, { x: 0, y: 0 }, false);
+    for (const b of [r.player, r.enemy]) assert.ok(Math.hypot(b.vx, b.vy) <= MAX_SPEED + 1e-6);
+  }
+});

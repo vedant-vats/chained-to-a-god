@@ -1,7 +1,7 @@
 // Bodies (player and enemy), bracing, rope pull, walls, hazards, fixed step.
 import {
   PLAYER_SPEED, PLAYER_MASS, BODY_RADIUS, BRACE_MASS, BRACE_TIME, BRACE_COOLDOWN,
-  BRACE_SPEED_MULT, ARENA_W, ARENA_H, STEP, MAX_STEPS,
+  BRACE_SPEED_MULT, ARENA_W, ARENA_H, STEP, MAX_STEPS, ACCEL, MAX_SPEED,
 } from './config.js';
 import { ropeEndPull } from './rope.js';
 
@@ -19,14 +19,28 @@ export function createBody(x, y, opts = {}) {
 
 export const isBracing = body => body.braceT > 0;
 
+// Momentum: steer the current velocity toward where you want to go,
+// instead of setting it. Yanks from the chain stay in the velocity and fade out.
 export function moveBody(body, dir, dt) {
+  // dir longer than 1 is normalised; shorter means "go slower" (the AI easing in)
   const len = Math.hypot(dir.x, dir.y);
-  if (len < 1e-9) { body.vx = 0; body.vy = 0; return; }
-  const speed = body.speed * (isBracing(body) ? BRACE_SPEED_MULT : 1);
-  body.vx = (dir.x / len) * speed;
-  body.vy = (dir.y / len) * speed;
+  const speed = body.speed * (isBracing(body) ? BRACE_SPEED_MULT : 1) * Math.min(1, len);
+  const tx = len < 1e-9 ? 0 : (dir.x / len) * speed;
+  const ty = len < 1e-9 ? 0 : (dir.y / len) * speed;
+  const k = Math.min(1, ACCEL * dt);
+  body.vx += (tx - body.vx) * k;
+  body.vy += (ty - body.vy) * k;
   body.x += body.vx * dt;
   body.y += body.vy * dt;
+}
+
+// After the chain and walls have moved a body, its real velocity is how far
+// it actually went this step. That is what carries a yank into the next step.
+export function updateVelocity(body, prevX, prevY, dt) {
+  body.vx = (body.x - prevX) / dt;
+  body.vy = (body.y - prevY) / dt;
+  const sp = Math.hypot(body.vx, body.vy);
+  if (sp > MAX_SPEED) { body.vx *= MAX_SPEED / sp; body.vy *= MAX_SPEED / sp; }
 }
 
 export function tryBrace(body) {

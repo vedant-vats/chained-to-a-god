@@ -9,6 +9,8 @@ export const ROPE_DAMPING = 0.9;     // how much rope swing carries over
 
 export const PLAYER_SPEED = 280;     // px per second
 export const PLAYER_MASS = 1;
+export const ACCEL = 7;             // how fast you reach your walking speed (per second); lower = slidier
+export const MAX_SPEED = 700;       // px per second, yanks included
 export const BODY_RADIUS = 18;
 
 export const BRACE_MASS = 5;         // mass while bracing
