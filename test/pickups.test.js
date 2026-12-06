@@ -117,3 +117,45 @@ test('enemy uses swap when dragged toward a close pit, reel when the player is b
   assert.ok(ropeLength(r2.rope) >= r2.rope.maxLen - 1);
   assert.equal(chooseEnemyMove(r2).use, true);
 });
+
+// Review fix: the stake used to be planted on the user, and the push-out
+// threw them 44 px to the right, into pits or against walls.
+const stakeAt = (x, y, over = {}) => {
+  const r = createRound(def({ playerStart: { x, y }, enemyStart: { x: x - 200, y }, ...over }), 11);
+  r.player.item = 'stake';
+  const before = { x: r.player.x, y: r.player.y };
+  stepRound(r, { ...still, use: true }, { x: 0, y: 0 }, false);
+  return { r, before };
+};
+
+test('stake next to a pit never pushes the user into it', () => {
+  const { r, before } = stakeAt(400, 300, { hazards: [{ x: 480, y: 300, r: 50 }], pillars: [] });
+  assert.equal(r.result, null);
+  assert.ok(Math.hypot(r.player.x - before.x, r.player.y - before.y) < 3, 'user barely moves');
+  const c = r.def.pillars.at(-1);
+  assert.ok(Math.hypot(c.x - 480, c.y - 300) >= 50 + STAKE_R, 'stake not in the pit');
+});
+
+test('stake against a wall lands inside the arena and not on the user', () => {
+  const { r } = stakeAt(ARENA_W - BODY_RADIUS, 300, { pillars: [] });
+  const c = r.def.pillars.at(-1);
+  assert.ok(c.x + c.r <= ARENA_W && c.x - c.r >= 0);
+  assert.ok(Math.hypot(r.player.x - c.x, r.player.y - c.y) >= STAKE_R + BODY_RADIUS - 0.5);
+});
+
+test('stake goes toward the rope so the chain wraps it', () => {
+  const { r } = stakeAt(500, 300, { pillars: [], hazards: [{ x: 900, y: 80, r: 20 }] });
+  const c = r.def.pillars.at(-1);
+  assert.ok(c.x < 500, `stake at ${c.x}, enemy is to the left`);
+});
+
+test('no room for a stake: item is kept', () => {
+  const r = createRound(def({
+    pillars: [], playerStart: { x: 300, y: 300 }, enemyStart: { x: 100, y: 300 },
+    hazards: [{ x: 300, y: 225, r: 30 }, { x: 300, y: 375, r: 30 }, { x: 225, y: 300, r: 30 }, { x: 375, y: 300, r: 30 },
+      { x: 247, y: 247, r: 30 }, { x: 353, y: 247, r: 30 }, { x: 247, y: 353, r: 30 }, { x: 353, y: 353, r: 30 }],
+  }), 12);
+  r.player.item = 'stake';
+  assert.equal(usePickup(r, 'player'), false);
+  assert.equal(r.player.item, 'stake');
+});

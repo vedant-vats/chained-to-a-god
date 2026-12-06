@@ -266,7 +266,7 @@ export function render(ctx, run, fx) {
 
   // a fighter falling into a pit shrinks and spins down
   const fall = fx.fall;
-  const scaleOf = who => (fall && fall.who === who ? Math.max(0.05, 1 - fall.t / 0.8) : 1);
+  const scaleOf = who => (fall && (fall.who === who || fall.who === 'both') ? Math.max(0.05, 1 - fall.t / 0.8) : 1);
   drawFighter(ctx, enemy, player, ENEMY_LOOK, 5, scaleOf('enemy'));
   drawFighter(ctx, player, enemy, PLAYER_LOOK, 3, scaleOf('player'));
 

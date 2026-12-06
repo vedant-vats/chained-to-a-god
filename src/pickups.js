@@ -54,10 +54,33 @@ export function tickPickups(round, dt) {
   if (p.ttl <= 0) { round.pickup = null; round.pickupT = PICKUP_EVERY; }
 }
 
+// Try the rope's direction first, then swing out to either side.
+function stakeSpot(round, who) {
+  const { def, rope, player, enemy } = round;
+  const b = round[who], other = who === 'player' ? enemy : player;
+  const pts = who === 'player' ? rope.points : [...rope.points].reverse();
+  const n = pts[Math.min(2, pts.length - 1)];
+  const base = Math.atan2(n.y - b.y, n.x - b.x);
+  const d = BODY_RADIUS + STAKE_R + 2;
+  for (const off of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2, Math.PI]) {
+    const c = { x: b.x + Math.cos(base + off) * d, y: b.y + Math.sin(base + off) * d, r: STAKE_R, wear: 0 };
+    const ok = c.x - c.r >= 0 && c.y - c.r >= 0 && c.x + c.r <= ARENA_W && c.y + c.r <= ARENA_H &&
+      def.hazards.every(h => Math.hypot(c.x - h.x, c.y - h.y) >= h.r + c.r) &&
+      def.pillars.every(p => Math.hypot(c.x - p.x, c.y - p.y) >= p.r + c.r) &&
+      Math.hypot(c.x - other.x, c.y - other.y) >= c.r + BODY_RADIUS;
+    if (ok) return c;
+  }
+  return null;
+}
+
 export function usePickup(round, who) {
   const b = round[who];
   const kind = b.item;
   if (!kind) return false;
+  // a stake goes beside the user, toward the rope, so the chain wraps it;
+  // no room anywhere around them = keep the item
+  const spot = kind === 'stake' ? stakeSpot(round, who) : null;
+  if (kind === 'stake' && !spot) return false;
   b.item = null;
   round.events.push({ type: 'use', who, kind, x: b.x, y: b.y });
   if (kind === 'reel') {
@@ -69,7 +92,7 @@ export function usePickup(round, who) {
     // the rope keeps its shape (and its wraps); only its ends change owner
     rope.points.reverse();
   } else if (kind === 'stake') {
-    round.def.pillars.push({ x: b.x, y: b.y, r: STAKE_R, wear: 0 });
+    round.def.pillars.push(spot);
   }
   return true;
 }

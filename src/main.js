@@ -11,7 +11,7 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
 let run = createCampaign();
-const fx = { shakeX: 0, shakeY: 0, shake: 0, t: 0, particles: [], fall: null };
+const fx = { shakeX: 0, shakeY: 0, shake: 0, t: 0, particles: [], fall: null, lastClink: -1 };
 
 function pressR() {
   if (run.finished) { run = createCampaign(); resetFx(); return; }
@@ -25,13 +25,13 @@ const keys = new Set();
 let bracePressed = false, usePressed = false;
 addEventListener('keydown', e => {
   unlockAudio();
+  // stop the page (e.g. itch.io around the game) scrolling while you play, held keys too
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) { keys.add(e.code); return; }
   if (e.code === 'Space') bracePressed = true;
   if (e.code === 'KeyE') usePressed = true;
   if (e.code === 'KeyR') pressR();
   if (e.code === 'KeyM') toggleMute();
-  // stop the page (e.g. itch.io around the game) scrolling while you play
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   keys.add(e.code);
 });
 addEventListener('keyup', e => keys.delete(e.code));
@@ -57,7 +57,11 @@ function dust(x, y, n, color, speed = 90) {
 // game events -> feel
 function handle(ev) {
   switch (ev.type) {
-    case 'yank': fx.shake = Math.max(fx.shake, Math.min(7, ev.strength * 0.6)); if (ev.strength > 6) sfx('clink'); break;
+    case 'yank':
+      // a steady drag would fire every step: only real jerks count, and the clink is rate-limited
+      if (ev.strength > 2.5) fx.shake = Math.max(fx.shake, Math.min(7, ev.strength * 0.6));
+      if (ev.strength > 6 && fx.t - fx.lastClink > 0.18) { sfx('clink'); fx.lastClink = fx.t; }
+      break;
     case 'crumble': fx.shake = 9; dust(ev.x, ev.y, 26, GREEK.col, 140); sfx('crack'); break;
     case 'spawn': sfx('pluck'); break;
     case 'collect': dust(ev.x, ev.y, 10, GREEK.gold, 60); sfx('pluck2'); break;
@@ -112,7 +116,8 @@ function frame(now) {
   for (let i = 0; i < n; i++) step();
   draw();
   requestAnimationFrame(frame);
-// test hook, only with #debug in the address
-if (location.hash.includes('debug')) window.__tether = { get round() { return run.round; }, get run() { return run; }, fx };
 }
 requestAnimationFrame(frame);
+
+// test hook, only with #debug in the address
+if (location.hash.includes('debug')) window.__tether = { get round() { return run.round; }, get run() { return run; }, fx };
