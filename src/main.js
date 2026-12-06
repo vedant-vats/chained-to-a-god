@@ -8,6 +8,8 @@ import { render, banner, roundIntro, tutorial, GREEK, setScale } from './draw.js
 import { sfx, toggleMute, toggleMusic, unlockAudio, isMuted, isMusicMuted } from './sound.js';
 import { startMusic, sting } from './music.js';
 import { createMenu, drawMenu, drawButtons, ledgeAt, buttonAt, unlocked, saveCleared, addAttempt } from './menu.js';
+import { setTouchUI } from './draw.js';
+import { createTouch, touchButtonAt, stickDown, stickMove, stickUp, stickDir, drawTouch } from './touch.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -15,7 +17,8 @@ const ctx = canvas.getContext('2d');
 // Fit the window at 16:9 and draw at the screen's real pixel density, so it stays sharp.
 function resize() {
   const w = Math.min(innerWidth, innerHeight * 16 / 9), h = w * 9 / 16;
-  const dpr = window.devicePixelRatio || 1;
+  // phones report 3x: 2x is sharp enough and much lighter to draw
+  const dpr = Math.min(2, window.devicePixelRatio || 1, 2560 / Math.max(1, w));
   canvas.style.width = `${Math.round(w)}px`; canvas.style.height = `${Math.round(h)}px`;
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
   const s = canvas.width / ARENA_W;
@@ -28,6 +31,7 @@ addEventListener('resize', resize);
 let run = createCampaign();
 const fx = { shakeX: 0, shakeY: 0, shake: 0, t: 0, particles: [], fall: null, freeze: 0 };
 const menu = createMenu();
+const touch = createTouch();
 let mode = 'menu';           // 'menu' (Olympus) | 'play'
 let intro = null;            // { t, total, full }: the round waits until this runs out
 const INTRO_FULL = 2.4, INTRO_RETRY = 0.8;
@@ -91,30 +95,64 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
-// clicks: sound buttons anywhere, ledges on the menu (canvas may be scaled by CSS)
-canvas.addEventListener('pointerdown', e => {
-  unlockAudio(); startMusic();
+// Mouse and touch. Positions are turned into game units (the canvas is scaled to the window).
+const toGame = e => {
   const r = canvas.getBoundingClientRect();
-  const x = (e.clientX - r.left) * (ARENA_W / r.width), y = (e.clientY - r.top) * (ARENA_H / r.height);
-  if (mode === 'menu' && menu.help) { menu.help = false; return; }
-  const b = buttonAt(x, y, mode);
+  return { x: (e.clientX - r.left) * (ARENA_W / r.width), y: (e.clientY - r.top) * (ARENA_H / r.height) };
+};
+const bannerUp = () => run.round.result && (!fx.fall || fx.fall.t > 0.8);
+const touchKeys = new Map(); // pointerId -> button held (for the pressed look)
+
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  unlockAudio(); startMusic();
+  if (e.pointerType === 'touch') { touch.on = true; setTouchUI(true); }
+  const { x, y } = toGame(e);
+  if (mode === 'menu') {
+    if (menu.help) { menu.help = false; return; }
+    const b = buttonAt(x, y, 'menu');
+    if (b === 'music') toggleMusic();
+    else if (b === 'sound') toggleSound();
+    else if (b === 'help') menu.help = true;
+    else if (b === 'climb') begin(menu.selected);
+    else {
+      const i = ledgeAt(x, y);
+      if (i >= 0 && unlocked(menu, i)) { if (menu.selected === i) begin(i); else menu.selected = i; }
+    }
+    return;
+  }
+  const b = buttonAt(x, y, 'play');
   if (b === 'music') { toggleMusic(); return; }
   if (b === 'sound') { toggleSound(); return; }
-  if (b === 'help') { menu.help = true; return; }
-  if (b === 'climb') { begin(menu.selected); return; }
-  if (mode === 'menu') {
-    const i = ledgeAt(x, y);
-    if (i >= 0 && unlocked(menu, i)) { if (menu.selected === i) begin(i); else menu.selected = i; }
-  }
+  if (!touch.on) return;
+  if (bannerUp()) { pressR(); return; }                     // tap the banner: next god or retry
+  const t = touchButtonAt(x, y, !!run.round.player.item);
+  if (t === 'home') { toMenu(); return; }
+  if (t === 'dash') dashPressed = true;
+  if (t === 'brace') bracePressed = true;
+  if (t === 'use') usePressed = true;
+  if (t) { touch.pressed[t] = true; touchKeys.set(e.pointerId, t); return; }
+  stickDown(touch, e.pointerId, x, y);
 });
 canvas.addEventListener('pointermove', e => {
-  const r = canvas.getBoundingClientRect();
-  const x = (e.clientX - r.left) * (ARENA_W / r.width), y = (e.clientY - r.top) * (ARENA_H / r.height);
-  canvas.style.cursor = buttonAt(x, y, mode) || (mode === 'menu' && unlocked(menu, ledgeAt(x, y))) ? 'pointer' : 'default';
+  const { x, y } = toGame(e);
+  stickMove(touch, e.pointerId, x, y);
+  if (e.pointerType === 'mouse' && touch.on) { touch.on = false; setTouchUI(false); }
+  if (e.pointerType === 'mouse') canvas.style.cursor = buttonAt(x, y, mode) || (mode === 'menu' && unlocked(menu, ledgeAt(x, y))) ? 'pointer' : 'default';
 });
+const release = e => {
+  stickUp(touch, e.pointerId);
+  const k = touchKeys.get(e.pointerId);
+  if (k) { touch.pressed[k] = false; touchKeys.delete(e.pointerId); }
+};
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 function inputDir() {
   const k = c => keys.has(c);
+  const st = stickDir(touch);
+  if (st.x || st.y) return st;
   return {
     x: (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0),
     y: (k('KeyS') || k('ArrowDown') ? 1 : 0) - (k('KeyW') || k('ArrowUp') ? 1 : 0),
@@ -212,12 +250,14 @@ function draw() {
   if (!intro || intro.t <= 0) tutorial(ctx, run, round);
   if (fx.flash > 0) { ctx.fillStyle = `rgba(230,240,255,${fx.flash * 0.45})`; ctx.fillRect(0, 0, ARENA_W, ARENA_H); }
   drawButtons(ctx, isMusicMuted(), isMuted(), 'play');
+  if (!round.result) drawTouch(ctx, touch, round);
   // let the fall play before the banner
   const ready = round.result && (!fx.fall || fx.fall.t > 0.8);
   if (!ready) return;
   const last = run.index === ROUNDS.length - 1;
-  if (round.result === 'win') banner(ctx, last ? 'CHAMPION OF OLYMPUS' : MESSAGES.win, last ? 'Zeus has fallen  ·  press R' : `R  next: ${ROUNDS[run.index + 1].god}   ·   ESC  the climb`);
-  else banner(ctx, MESSAGES[round.result], 'R retry  ·  ESC back to Olympus');
+  const go = touch.on ? 'tap' : 'R', back = touch.on ? '' : '   ·   ESC  the climb';
+  if (round.result === 'win') banner(ctx, last ? 'CHAMPION OF OLYMPUS' : MESSAGES.win, last ? `Zeus has fallen  ·  ${go}` : `${go}  next: ${ROUNDS[run.index + 1].god}${back}`);
+  else banner(ctx, MESSAGES[round.result], `${go}  retry${back}`);
 }
 
 const steps = makeStepper();
@@ -232,4 +272,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // test hook, only with #debug in the address
-if (location.hash.includes('debug')) window.__tether = { get round() { return run.round; }, get run() { return run; }, fx, menu, get mode() { return mode; }, get intro() { return intro; } };
+if (location.hash.includes('debug')) window.__tether = { get round() { return run.round; }, get run() { return run; }, fx, menu, touch, get mode() { return mode; }, get intro() { return intro; } };

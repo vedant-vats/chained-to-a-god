@@ -6,14 +6,24 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&display=swap" rel="stylesheet">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a1411">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chained">
 <style>
-  html, body { margin: 0; height: 100%; background: #1a1411; display: grid; place-items: center; }
-  canvas { background: #2a211c; display: block; }
+  html, body { margin: 0; height: 100%; background: #1a1411; display: grid; place-items: center; overflow: hidden;
+    overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  #rotate { display: none; position: fixed; inset: 0; background: #1a1411; color: #e8d6b5; font: 600 22px "Cinzel", Georgia, serif;
+    letter-spacing: 3px; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+  @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+  canvas { background: #2a211c; display: block; touch-action: none; }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="rotate">Turn your phone sideways<br>to climb Olympus</div>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

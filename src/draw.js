@@ -84,7 +84,13 @@ export function stroke(ctx, x0, y0, x1, y1, w, color) {
   ctx.quadraticCurveTo((x0 + x1) / 2 - nx * w * 0.7, (y0 + y1) / 2 - ny * w * 0.7, x0, y0);
   ctx.fill();
 }
+// phones: small text gets bigger, keyboard hints hide, controls get room
+let TOUCH_UI = false;
+export const isTouchUI = () => TOUCH_UI;
+export function setTouchUI(on) { TOUCH_UI = on; }
+
 export function write(ctx, s, x, y, size, color, align = 'left', spacing = 0) {
+  if (TOUCH_UI && size < 18) size = Math.round(size * 1.35);
   ctx.font = `600 ${size}px ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle';
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${spacing}px`;
   ctx.fillText(s, x, y);
@@ -426,6 +432,7 @@ function hud(ctx, run, round) {
   const secs = Math.max(0, Math.ceil(ROUND_TIME - round.time));
   write(ctx, String(secs), ARENA_W - 30, 42, 34, secs <= 10 ? GREEK.clayRed : GREEK.text, 'right');
 
+  if (TOUCH_UI) return; // phones: the USE button shows the item, the buttons show cooldowns
   // held item slot, bottom right
   const item = round.player.item;
   blob(ctx, ARENA_W - 50, ARENA_H - 48, 24, 14, 0.05); ctx.fillStyle = GREEK.slot; ctx.fill();
@@ -477,8 +484,9 @@ export function tutorial(ctx, run, round) {
   stroke(ctx, tx, ty, tx - Math.cos(a - 0.5) * 16, ty - Math.sin(a - 0.5) * 16, 2.5, GREEK.gold);
   stroke(ctx, tx, ty, tx - Math.cos(a + 0.5) * 16, ty - Math.sin(a + 0.5) * 16, 2.5, GREEK.gold);
   ctx.restore();
-  ctx.fillStyle = 'rgba(14,10,8,0.6)'; ctx.fillRect(0, ARENA_H - 92, ARENA_W, 34);
-  write(ctx, `walk away to pull the chain  ·  drag ${round.def.god} into a pit`, ARENA_W / 2, ARENA_H - 75, 15, GREEK.text, 'center', 2);
+  const by = TOUCH_UI ? 120 : ARENA_H - 92; // phones: keep clear of the thumb controls
+  ctx.fillStyle = 'rgba(14,10,8,0.6)'; ctx.fillRect(0, by, ARENA_W, 34);
+  write(ctx, `walk away to pull the chain  ·  drag ${round.def.god} into a pit`, ARENA_W / 2, by + 17, 15, GREEK.text, 'center', 2);
 }
 
 export function banner(ctx, title, sub) {

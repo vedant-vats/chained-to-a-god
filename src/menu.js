@@ -2,6 +2,7 @@
 // one terrace and shrine per god, the temple of Zeus on the summit.
 import { ARENA_W, ARENA_H, ROUNDS } from './config.js';
 import { GREEK, blob, ring, stroke, write, meander, seeded, getScale, makeLayer } from './draw.js';
+import { isTouchUI } from './draw.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
 const C = { ink: '#0e0a08', cream: '#e8d6b5', gold: '#cfa65a', red: '#a8382a', clay: '#b9744f', soft: 'rgba(232,214,181,0.62)' };
@@ -162,10 +163,11 @@ function helpPage(ctx) {
     ['E', 'use a pickup: Reel, Swap places, or Stake a column'],
     ['RED LINE', 'he is about to charge you toward that pit: brace, or step off the line'],
     ['R', 'retry          ESC  back to the climb          B  music          M  all sound'],
+    ['PHONE', 'left thumb moves  ·  DASH and BRACE buttons  ·  tap the banner to go on'],
   ];
   rows.forEach(([k, v], i) => {
-    write(ctx, k, 170, 150 + i * 46, 14, C.gold, 'right', 3);
-    write(ctx, v, 196, 150 + i * 46, 15, C.cream, 'left', 1);
+    write(ctx, k, 170, 140 + i * 42, 14, C.gold, 'right', 3);
+    write(ctx, v, 196, 140 + i * 42, 15, C.cream, 'left', 1);
   });
   write(ctx, 'click or press any key to close', ARENA_W / 2, 500, 13, C.soft, 'center', 2);
 }
@@ -214,7 +216,7 @@ export function drawMenu(ctx, menu, t, musicMuted, soundMuted) {
   const fallen = Math.min(menu.cleared, ROUNDS.length);
   write(ctx, fallen >= ROUNDS.length ? 'all nine gods have fallen' : `${fallen} of ${ROUNDS.length} gods fallen`, 62, 434, 12, C.soft, 'left', 2);
   if (menu.attempts[i]) write(ctx, `attempts on ${god.god.toLowerCase()}: ${menu.attempts[i]}`, 62, 458, 12, C.soft, 'left', 2);
-  write(ctx, 'W / S choose a god you have reached', 62, 500, 11, 'rgba(232,214,181,0.4)', 'left', 2);
+  write(ctx, isTouchUI() ? 'tap a ledge to choose a god you have reached' : 'W / S choose a god you have reached', 62, 500, 11, 'rgba(232,214,181,0.4)', 'left', 2);
   drawButtons(ctx, musicMuted, soundMuted, 'menu');
   if (menu.help) helpPage(ctx);
 }
