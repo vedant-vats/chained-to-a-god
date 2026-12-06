@@ -221,6 +221,30 @@ function drawPickup(ctx, p, t) {
   ctx.globalAlpha = 1;
 }
 
+// The Charge tell: enemy pulses red, and a dashed line shows the pit
+// it means to throw you into. Stays up through the run so you can react.
+function drawChargeTell(ctx, round, t) {
+  const ai = round.ai;
+  if (!ai || round.result || !['windup', 'approach', 'charge'].includes(ai.state)) return;
+  const { enemy, player, def } = round;
+  const pit = def.hazards[round.aiHazard ?? -1];
+  if (ai.state === 'windup') {
+    const k = 1 - ai.t / 0.5;
+    ring(ctx, enemy.x, enemy.y, BODY_RADIUS + 8 + 10 * Math.abs(Math.sin(t * 14)), 41, GREEK.clayRed, 3);
+    ring(ctx, enemy.x, enemy.y, BODY_RADIUS + 22 - 10 * k, 42, 'rgba(196,101,74,0.5)', 2);
+  }
+  if (pit) {
+    ctx.save();
+    ctx.setLineDash([10, 8]);
+    ctx.lineDashOffset = -t * 60;
+    ctx.strokeStyle = 'rgba(196,101,74,0.85)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(player.x, player.y); ctx.lineTo(pit.x, pit.y); ctx.stroke();
+    ctx.restore();
+    ring(ctx, pit.x, pit.y, pit.r + 8, 43, 'rgba(196,101,74,0.8)', 2.5);
+  }
+}
+
 // small token over a fighter's head showing what it is holding
 function heldToken(ctx, b, kind) {
   const x = b.x, y = b.y - BODY_RADIUS - 16;
@@ -284,6 +308,7 @@ export function render(ctx, run, fx) {
   // a fighter falling into a pit shrinks and spins down
   const fall = fx.fall;
   const scaleOf = who => (fall && (fall.who === who || fall.who === 'both') ? Math.max(0.05, 1 - fall.t / 0.8) : 1);
+  drawChargeTell(ctx, round, fx.t);
   drawFighter(ctx, enemy, player, ENEMY_LOOK, 5, scaleOf('enemy'));
   drawFighter(ctx, player, enemy, PLAYER_LOOK, 3, scaleOf('player'));
   if (enemy.item && !round.result) heldToken(ctx, enemy, enemy.item);

@@ -36,33 +36,37 @@ export const ROUNDS = [
     pillars: [{ x: 480, y: 130, r: 45 }],
     hazards: [{ x: 480, y: 300, r: 50 }, { x: 820, y: 140, r: 40 }],
     playerStart: { x: 160, y: 300 }, enemyStart: { x: 380, y: 420 },
-    enemy: { speed: 225, mass: 1, canBrace: false, smart: false },
+    enemy: { speed: 225, mass: 1, canBrace: false, smart: false, charge: false },
   },
   { // 2: two pillars, enemy starts using them
     pillars: [{ x: 360, y: 160, r: 40 }, { x: 620, y: 400, r: 40 }],
     hazards: [{ x: 560, y: 250, r: 45 }, { x: 200, y: 460, r: 40 }],
     playerStart: { x: 150, y: 200 }, enemyStart: { x: 380, y: 300 },
-    enemy: { speed: 265, mass: 1, canBrace: false, smart: true },
+    enemy: { speed: 265, mass: 1, canBrace: false, smart: true, charge: true },
   },
   { // 3: hazard in the middle, enemy can brace
     pillars: [{ x: 260, y: 150, r: 40 }, { x: 700, y: 150, r: 40 }, { x: 480, y: 420, r: 40 }],
     hazards: [{ x: 480, y: 250, r: 55 }],
     playerStart: { x: 200, y: 300 }, enemyStart: { x: 420, y: 380 },
-    enemy: { speed: 285, mass: 1.5, canBrace: true, smart: false },
+    enemy: { speed: 285, mass: 1.5, canBrace: true, smart: false, charge: true },
   },
   { // 4: two pits in a row, three pillars
     pillars: [{ x: 300, y: 270, r: 40 }, { x: 660, y: 170, r: 40 }, { x: 660, y: 380, r: 40 }],
     hazards: [{ x: 480, y: 270, r: 45 }, { x: 820, y: 270, r: 45 }],
     playerStart: { x: 150, y: 270 }, enemyStart: { x: 360, y: 140 },
-    enemy: { speed: 305, mass: 1.5, canBrace: true, smart: true },
+    enemy: { speed: 305, mass: 1.5, canBrace: true, smart: true, charge: true },
   },
   { // 5: four pillars, three pits
     pillars: [{ x: 320, y: 180, r: 35 }, { x: 640, y: 180, r: 35 }, { x: 320, y: 360, r: 35 }, { x: 640, y: 360, r: 35 }],
     hazards: [{ x: 480, y: 270, r: 45 }, { x: 160, y: 100, r: 45 }, { x: 800, y: 440, r: 45 }],
     playerStart: { x: 160, y: 270 }, enemyStart: { x: 400, y: 270 },
-    enemy: { speed: 325, mass: 2, canBrace: true, smart: true },
+    enemy: { speed: 325, mass: 2, canBrace: true, smart: true, charge: true },
   },
 ];
+
+// Enemy Charge: tell, run at you (chain goes slack), turn and sprint away, brace as the chain snaps tight = whip
+// windup = the tell (feet planted); runIn = how far it runs at you first; safe = no charge this close to a pit
+export const CHARGE = { on: true, windup: 0.5, runIn: 140, approach: 0.6, time: 1.6, cooldown: 6, jitter: 1.5, sprint: 1.3, snap: 0.4, minDist: 140, safe: 90 };
 
 // Pickups (amphorae dropped into the arena)
 export const PICKUP_FIRST = 2;     // seconds into a round before the first one

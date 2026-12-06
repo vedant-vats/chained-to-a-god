@@ -4,7 +4,7 @@
 //    hazard. Smart enemies only pick spots where the rope line misses pillars.
 // 2. Walk there with grid path finding (A*) round hazards and pillars.
 // 3. Brace when the rope is dragging the enemy toward a nearby hazard.
-import { ARENA_W, ARENA_H, BODY_RADIUS } from './config.js';
+import { ARENA_W, ARENA_H, BODY_RADIUS, CHARGE, STEP } from './config.js';
 import { ropeEndPull, ropeLength } from './rope.js';
 
 const DANGER_DIST = 25;    // keep this far from hazard edges
@@ -153,18 +153,79 @@ export function findPath(def, from, to) {
   return null;
 }
 
+// A run-up spot toward the player whose straight path stays clear of pits,
+// pillars and walls. Tries straight at the player first, then angled.
+function runInSpot(round) {
+  const { enemy, player, def } = round;
+  const base = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+  for (const off of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) {
+    const a = base + off;
+    let ok = true;
+    for (let k = 1; k <= 7 && ok; k++) {
+      const p = { x: enemy.x + Math.cos(a) * CHARGE.runIn * k / 7, y: enemy.y + Math.sin(a) * CHARGE.runIn * k / 7 };
+      ok = inArena(p) && !hazardAt(p, def.hazards, DANGER_DIST + BODY_RADIUS) && !blocked(p, def);
+    }
+    if (ok) return { x: enemy.x + Math.cos(a) * CHARGE.runIn, y: enemy.y + Math.sin(a) * CHARGE.runIn };
+  }
+  return null;
+}
+
+// Charge state machine:
+//   normal -> windup (the tell, feet planted) -> approach (run at the player, chain goes slack)
+//   -> charge (turn and sprint to the goal past the pit) -> cooldown -> normal.
+// The snap (chain tight again) is detected in game.js, which plants the enemy's feet.
+function chargeState(round, goal) {
+  const { enemy, player, def } = round;
+  const ai = round.ai ??= { state: 'normal', t: 0, cd: CHARGE.cooldown * 0.5, wasSlack: false };
+  enemy.speedMult = 1;
+  if (ai.state === 'normal') {
+    ai.cd -= STEP;
+    const safe = def.hazards.every(h => dist(enemy, h) - h.r > CHARGE.safe);
+    if (CHARGE.on && def.enemy.charge && ai.cd <= 0 && safe && goal && goal.score > 0.8 && dist(enemy, goal) > CHARGE.minDist) {
+      ai.state = 'windup'; ai.t = CHARGE.windup; ai.target = { x: goal.x, y: goal.y };
+    }
+  } else if (ai.state === 'windup') {
+    enemy.snapT = Math.max(enemy.snapT, STEP * 2); // plant feet during the tell
+    ai.t -= STEP;
+    if (ai.t <= 0) {
+      ai.runTo = runInSpot(round);
+      if (ai.runTo) { ai.state = 'approach'; ai.t = CHARGE.approach; ai.wasSlack = false; }
+      else { ai.state = 'normal'; ai.cd = 1; } // no clear run-up: try again soon
+    }
+  } else if (ai.state === 'approach') {
+    enemy.speedMult = CHARGE.sprint;
+    ai.t -= STEP;
+    if (ai.t <= 0 || dist(enemy, ai.runTo) < 20) { ai.state = 'charge'; ai.t = CHARGE.time; }
+  } else if (ai.state === 'charge') {
+    enemy.speedMult = CHARGE.sprint;
+    ai.t -= STEP;
+    if (ai.t <= 0) ai.state = 'cooldown';
+  }
+  if (ai.state === 'cooldown') {
+    ai.state = 'normal';
+    ai.cd = CHARGE.cooldown + ((round.rand ? round.rand() : 0.5) - 0.5) * 2 * CHARGE.jitter;
+  }
+  return ai;
+}
+
 export function chooseEnemyMove(round) {
   const { enemy, rope, def } = round;
   const goal = pickGoal(round);
   round.aiGoal = goal;
+  const ai = chargeState(round, goal);
 
   let dir = { x: 0, y: 0 };
-  if (goal && dist(enemy, goal) > 8) {
+  if (ai.state === 'windup') {
+    // the tell: plant your feet and glare at the target
+  } else if (ai.state === 'approach') {
+    // run straight at the player; the chain goes slack
+    dir = norm(ai.runTo.x - enemy.x, ai.runTo.y - enemy.y);
+  } else if (goal && dist(enemy, goal) > 8) {
     const path = findPath(def, enemy, goal);
     const next = path && path.length > 2 ? path[2] : goal;
     dir = norm(next.x - enemy.x, next.y - enemy.y);
     // ease in so momentum doesn't carry it past the spot
-    const ease = Math.min(1, dist(enemy, goal) / 15);
+    const ease = ai.state === 'charge' ? 1 : Math.min(1, dist(enemy, goal) / 15);
     dir = { x: dir.x * ease, y: dir.y * ease };
   }
 
@@ -174,7 +235,7 @@ export function chooseEnemyMove(round) {
     const gap = dist(h, enemy) - h.r;
     return gap < BRACE_DIST && pull.x * (h.x - enemy.x) + pull.y * (h.y - enemy.y) > 0;
   });
-  const brace = Boolean(def.enemy.canBrace && dragged);
+  const brace = Boolean(def.enemy.canBrace && dragged && ai.state === 'normal');
 
   // pickups: Swap/Stake to get out of trouble, Reel to finish the player off
   let use = false;

@@ -1,7 +1,7 @@
 // One round: player vs enemy on one layout. Pure logic, no drawing.
 import {
   ROPE_SEGMENTS, ROPE_ITERATIONS, STEP, ROUNDS, ROUND_TIME,
-  ROPE_LENGTH, CRUMBLE_TIME, SHRINK_START, SHRINK_RATE, ROPE_MIN, REEL_AMOUNT, REEL_TIME,
+  ROPE_LENGTH, CRUMBLE_TIME, SHRINK_START, SHRINK_RATE, ROPE_MIN, REEL_AMOUNT, REEL_TIME, CHARGE,
 } from './config.js';
 import { initPickups, tickPickups, usePickup } from './pickups.js';
 import { createRope, stepRope, relaxRope, ropeLength, setRopeLength } from './rope.js';
@@ -33,7 +33,7 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUs
   if (enemyUse) usePickup(round, 'enemy');
   tickBrace(player, dt);
   tickBrace(enemy, dt);
-  for (const b of [player, enemy]) b.reelT = Math.max(0, b.reelT - dt);
+  for (const b of [player, enemy]) { b.reelT = Math.max(0, b.reelT - dt); b.snapT = Math.max(0, b.snapT - dt); }
 
   const p0 = [player.x, player.y], e0 = [enemy.x, enemy.y];
   moveBody(player, input.dir, dt);
@@ -47,6 +47,7 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUs
   stepRope(rope, player, enemy, def.pillars, ROPE_ITERATIONS);
   // tight = stretched to its length, measured before the pull fixes it up
   round.tight = ropeLength(rope) >= rope.maxLen - 1;
+  chargeSnap(round);
   const before = [player.x, player.y, enemy.x, enemy.y];
   applyRopePull(player, enemy, rope);
   const moved = Math.hypot(player.x - before[0], player.y - before[1]) + Math.hypot(enemy.x - before[2], enemy.y - before[3]);
@@ -69,6 +70,19 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUs
     round.events.push({ type: 'fall', who, x: b.x, y: b.y });
   }
   else if (round.time >= ROUND_TIME - 1e-9) round.result = 'draw';
+}
+
+// Enemy Charge: once the chain went slack during the sprint, the moment it
+// goes tight again the enemy plants its feet (heavy) so the player takes the whip.
+function chargeSnap(round) {
+  const ai = round.ai;
+  if (!ai || (ai.state !== 'approach' && ai.state !== 'charge')) return;
+  if (!round.tight) { ai.wasSlack = true; return; }
+  if (ai.state === 'charge' && ai.wasSlack) {
+    round.enemy.snapT = CHARGE.snap;
+    round.events.push({ type: 'snap', x: round.player.x, y: round.player.y });
+    ai.state = 'cooldown';
+  }
 }
 
 // A tight rope bent round a pillar wears it down; at CRUMBLE_TIME it breaks.

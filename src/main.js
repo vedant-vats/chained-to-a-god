@@ -72,6 +72,10 @@ function handle(ev) {
       fx.shake = Math.max(fx.shake, 7); fx.freeze = 0.05; dust(ev.x, ev.y, 18, GREEK.gold, 140);
       sfx(ev.kind === 'swap' ? 'whoosh' : ev.kind === 'stake' ? 'thud' : 'clang');
       break;
+    case 'snap':
+      fx.shake = 12; fx.freeze = 0.08; dust(ev.x, ev.y, 22, GREEK.spike, 180);
+      sfx('whoosh'); sfx('clang');
+      break;
     case 'fall':
       fx.fall = { who: ev.who, t: 0 };
       fx.shake = 14; fx.freeze = 0.14; dust(ev.x, ev.y, 40, GREEK.spike, 200);
@@ -89,6 +93,11 @@ function step() {
     stepRound(round, { dir: inputDir(), brace: bracePressed, use: usePressed }, ai.dir, ai.brace, STEP, ai.use);
   }
   bracePressed = false; usePressed = false;
+  // Charge: drum on the tell, dust behind the sprint
+  const st = round.ai?.state;
+  if (st === 'windup' && fx.aiState !== 'windup') sfx('warn');
+  if ((st === 'approach' || st === 'charge') && Math.random() < 0.5) dust(round.enemy.x, round.enemy.y, 1, GREEK.spike, 30);
+  fx.aiState = st;
   for (const ev of round.events ?? []) handle(ev);
   if (round.events) round.events.length = 0;
 

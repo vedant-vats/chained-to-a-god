@@ -14,6 +14,8 @@ export function createBody(x, y, opts = {}) {
     braceCd: 0,  // seconds until brace can be used again
     reelT: 0,    // seconds of a Reel yank left
     item: null,  // pickup in hand: 'reel' | 'swap' | 'stake' | null
+    speedMult: 1, // >1 while sprinting (enemy Charge)
+    snapT: 0,    // seconds of the Charge brace-at-the-snap left
   };
 }
 
@@ -24,7 +26,7 @@ export const isBracing = body => body.braceT > 0;
 export function moveBody(body, dir, dt) {
   // dir longer than 1 is normalised; shorter means "go slower" (the AI easing in)
   const len = Math.hypot(dir.x, dir.y);
-  const speed = body.speed * (isBracing(body) ? BRACE_SPEED_MULT : 1) * Math.min(1, len);
+  const speed = body.speed * (body.speedMult ?? 1) * (isBracing(body) ? BRACE_SPEED_MULT : 1) * Math.min(1, len);
   const tx = len < 1e-9 ? 0 : (dir.x / len) * speed;
   const ty = len < 1e-9 ? 0 : (dir.y / len) * speed;
   const k = Math.min(1, ACCEL * dt);
@@ -59,7 +61,7 @@ export function tickBrace(body, dt) {
 }
 
 // heavy while bracing or reeling in
-export const effectiveMass = body => (isBracing(body) || body.reelT > 0 ? BRACE_MASS : body.mass);
+export const effectiveMass = body => (isBracing(body) || body.reelT > 0 || body.snapT > 0 ? BRACE_MASS : body.mass);
 
 // The rope is stretched past its length: pull both ends back along the rope,
 // the lighter body moving more. Pull goes toward the next rope point, so a rope

@@ -74,6 +74,8 @@ const SOUNDS = {
     noise(1.6, { freq: 1800, q: 0.7, vol: 0.12, attack: 0.3 });
     bronze(330, 0.12);
   },
+  // war drum: two low hits, the Charge tell
+  warn: () => { tone(80, 0.25, { vol: 0.5, bend: 0.6 }); tone(80, 0.25, { vol: 0.5, bend: 0.6, at: 0.18 }); noise(0.1, { freq: 200, vol: 0.2, type: 'lowpass' }); },
   horn: () => { tone(110, 1.2, { type: 'sawtooth', vol: 0.08, attack: 0.15, bend: 0.94 }); tone(165, 1.0, { type: 'sawtooth', vol: 0.04, attack: 0.15, bend: 0.94 }); },
 };
 
