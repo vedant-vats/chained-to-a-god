@@ -182,6 +182,7 @@ function drawFighter(ctx, b, other, look, seed, scale = 1) {
     b.x + Math.cos(facing) * R * 0.45, b.y + Math.sin(facing) * R * 0.45, 3.2, look.crest);
   if (isBracing(b)) ring(ctx, b.x, b.y, R + 7, seed + 7, look.crest, 2.2);
   if (b.reelT > 0) ring(ctx, b.x, b.y, R + 11, seed + 8, GREEK.gold, 2);
+  if (b.snapT > 0) ring(ctx, b.x, b.y, R + 5, seed + 11, GREEK.gold, 3.5); // feet planted at the snap
 }
 export const PLAYER_LOOK = { body: GREEK.cream, shield: GREEK.blue, crest: GREEK.blue };
 export const ENEMY_LOOK = { body: GREEK.clayRed, shield: GREEK.darkRed, crest: GREEK.cream };
@@ -277,7 +278,9 @@ function hud(ctx, run, round) {
   // brace status, bottom left
   const p = round.player;
   const brace = isBracing(p) ? 'BRACING' : p.braceCd > 0 ? `brace ${p.braceCd.toFixed(1)}` : 'SPACE  brace';
+  const dash = p.dashCd > 0 ? `dash ${p.dashCd.toFixed(1)}` : 'SHIFT  dash';
   write(ctx, brace, 26, ARENA_H - 26, 13, GREEK.textSoft, 'left', 2);
+  write(ctx, dash, 26, ARENA_H - 46, 13, p.dashCd > 0 ? GREEK.textSoft : GREEK.text, 'left', 2);
 }
 
 export function banner(ctx, title, sub) {

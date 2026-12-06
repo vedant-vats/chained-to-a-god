@@ -6,7 +6,7 @@ import {
 import { initPickups, tickPickups, usePickup } from './pickups.js';
 import { createRope, stepRope, relaxRope, ropeLength, setRopeLength } from './rope.js';
 import {
-  createBody, moveBody, updateVelocity, tryBrace, tickBrace, applyRopePull,
+  createBody, moveBody, updateVelocity, tryBrace, tickBrace, tryDash, tickDash, applyRopePull,
   clampToArena, pushBodyOutOfPillars, inHazard,
 } from './physics.js';
 
@@ -29,6 +29,8 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUs
 
   if (input.brace) tryBrace(player);
   if (enemyBrace && def.enemy.canBrace) tryBrace(enemy);
+  tickDash(player, dt);
+  if (input.dash && tryDash(player, input.dir)) round.events.push({ type: 'dash', x: player.x, y: player.y });
   if (input.use) usePickup(round, 'player');
   if (enemyUse) usePickup(round, 'enemy');
   tickBrace(player, dt);
@@ -46,8 +48,15 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUs
   setRopeLength(rope, Math.max(ROPE_MIN - reel, ROPE_LENGTH - shrink - reel));
   stepRope(rope, player, enemy, def.pillars, ROPE_ITERATIONS);
   // tight = stretched to its length, measured before the pull fixes it up
+  const wasTight = round.tight ?? false;
   round.tight = ropeLength(rope) >= rope.maxLen - 1;
   chargeSnap(round);
+  // Whip dash: chain was slack, goes tight during/just after your dash -> you plant your feet
+  if (round.tight && !wasTight && player.whipT > 0) {
+    player.snapT = CHARGE.snap;
+    player.whipT = 0;
+    round.events.push({ type: 'snap', who: 'player', x: enemy.x, y: enemy.y });
+  }
   const before = [player.x, player.y, enemy.x, enemy.y];
   applyRopePull(player, enemy, rope);
   const moved = Math.hypot(player.x - before[0], player.y - before[1]) + Math.hypot(enemy.x - before[2], enemy.y - before[3]);
@@ -80,7 +89,7 @@ function chargeSnap(round) {
   if (!round.tight) { ai.wasSlack = true; return; }
   if (ai.state === 'charge' && ai.wasSlack) {
     round.enemy.snapT = CHARGE.snap;
-    round.events.push({ type: 'snap', x: round.player.x, y: round.player.y });
+    round.events.push({ type: 'snap', who: 'enemy', x: round.player.x, y: round.player.y });
     ai.state = 'cooldown';
   }
 }

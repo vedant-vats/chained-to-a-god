@@ -64,6 +64,10 @@ export const ROUNDS = [
   },
 ];
 
+// Player Whip dash (Shift): a burst; if the chain snaps tight during or just after it,
+// you plant your feet and the enemy takes the whip
+export const DASH = { time: 0.25, mult: 2.0, cooldown: 1.5, window: 0.5 };
+
 // Enemy Charge: tell, run at you (chain goes slack), turn and sprint away, brace as the chain snaps tight = whip
 // windup = the tell (feet planted); runIn = how far it runs at you first; safe = no charge this close to a pit
 export const CHARGE = { on: true, windup: 0.5, runIn: 140, approach: 0.6, time: 1.6, cooldown: 6, jitter: 1.5, sprint: 1.3, snap: 0.4, minDist: 140, safe: 90 };

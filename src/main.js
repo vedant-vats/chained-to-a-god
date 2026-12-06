@@ -22,7 +22,7 @@ function pressR() {
 function resetFx() { fx.shake = 0; fx.particles = []; fx.fall = null; fx.freeze = 0; }
 
 const keys = new Set();
-let bracePressed = false, usePressed = false;
+let bracePressed = false, usePressed = false, dashPressed = false;
 addEventListener('keydown', e => {
   unlockAudio();
   // stop the page (e.g. itch.io around the game) scrolling while you play, held keys too
@@ -30,6 +30,7 @@ addEventListener('keydown', e => {
   if (e.repeat) { keys.add(e.code); return; }
   if (e.code === 'Space') bracePressed = true;
   if (e.code === 'KeyE') usePressed = true;
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') dashPressed = true;
   if (e.code === 'KeyR') pressR();
   if (e.code === 'KeyM') toggleMute();
   keys.add(e.code);
@@ -72,7 +73,9 @@ function handle(ev) {
       fx.shake = Math.max(fx.shake, 7); fx.freeze = 0.05; dust(ev.x, ev.y, 18, GREEK.gold, 140);
       sfx(ev.kind === 'swap' ? 'whoosh' : ev.kind === 'stake' ? 'thud' : 'clang');
       break;
+    case 'dash': dust(ev.x, ev.y, 8, GREEK.cream, 70); sfx('dash'); break;
     case 'snap':
+      // whoever planted their feet: the other one gets whipped (ev.x/y is the whipped body)
       fx.shake = 12; fx.freeze = 0.08; dust(ev.x, ev.y, 22, GREEK.spike, 180);
       sfx('whoosh'); sfx('clang');
       break;
@@ -90,13 +93,14 @@ function step() {
   if (fx.freeze > 0) fx.freeze -= STEP;
   else if (!round.result) {
     const ai = chooseEnemyMove(round);
-    stepRound(round, { dir: inputDir(), brace: bracePressed, use: usePressed }, ai.dir, ai.brace, STEP, ai.use);
+    stepRound(round, { dir: inputDir(), brace: bracePressed, use: usePressed, dash: dashPressed }, ai.dir, ai.brace, STEP, ai.use);
   }
-  bracePressed = false; usePressed = false;
+  bracePressed = false; usePressed = false; dashPressed = false;
   // Charge: drum on the tell, dust behind the sprint
   const st = round.ai?.state;
   if (st === 'windup' && fx.aiState !== 'windup') sfx('warn');
   if ((st === 'approach' || st === 'charge') && Math.random() < 0.5) dust(round.enemy.x, round.enemy.y, 1, GREEK.spike, 30);
+  if (round.player.dashT > 0) dust(round.player.x, round.player.y, 2, GREEK.cream, 30);
   fx.aiState = st;
   for (const ev of round.events ?? []) handle(ev);
   if (round.events) round.events.length = 0;

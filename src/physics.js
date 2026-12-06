@@ -1,7 +1,7 @@
 // Bodies (player and enemy), bracing, rope pull, walls, hazards, fixed step.
 import {
   PLAYER_SPEED, PLAYER_MASS, BODY_RADIUS, BRACE_MASS, BRACE_TIME, BRACE_COOLDOWN,
-  BRACE_SPEED_MULT, ARENA_W, ARENA_H, STEP, MAX_STEPS, ACCEL, MAX_SPEED,
+  BRACE_SPEED_MULT, ARENA_W, ARENA_H, STEP, MAX_STEPS, ACCEL, MAX_SPEED, DASH,
 } from './config.js';
 import { ropeEndPull } from './rope.js';
 
@@ -15,7 +15,8 @@ export function createBody(x, y, opts = {}) {
     reelT: 0,    // seconds of a Reel yank left
     item: null,  // pickup in hand: 'reel' | 'swap' | 'stake' | null
     speedMult: 1, // >1 while sprinting (enemy Charge)
-    snapT: 0,    // seconds of the Charge brace-at-the-snap left
+    snapT: 0,    // seconds of the brace-at-the-snap left (Charge / Whip dash)
+    dashT: 0, dashCd: 0, whipT: 0, dashX: 0, dashY: 0,
   };
 }
 
@@ -24,6 +25,13 @@ export const isBracing = body => body.braceT > 0;
 // Momentum: steer the current velocity toward where you want to go,
 // instead of setting it. Yanks from the chain stay in the velocity and fade out.
 export function moveBody(body, dir, dt) {
+  if (body.dashT > 0) {
+    // dashing: locked to the dash direction at full burst speed
+    body.vx = body.dashX * body.speed * DASH.mult;
+    body.vy = body.dashY * body.speed * DASH.mult;
+    body.x += body.vx * dt; body.y += body.vy * dt;
+    return;
+  }
   // dir longer than 1 is normalised; shorter means "go slower" (the AI easing in)
   const len = Math.hypot(dir.x, dir.y);
   const speed = body.speed * (body.speedMult ?? 1) * (isBracing(body) ? BRACE_SPEED_MULT : 1) * Math.min(1, len);
@@ -43,6 +51,28 @@ export function updateVelocity(body, prevX, prevY, dt) {
   body.vy = (body.y - prevY) / dt;
   const sp = Math.hypot(body.vx, body.vy);
   if (sp > MAX_SPEED) { body.vx *= MAX_SPEED / sp; body.vy *= MAX_SPEED / sp; }
+}
+
+// Dash toward dir (or the way you are already moving). Refused on cooldown or standing still.
+export function tryDash(body, dir) {
+  if (body.dashCd > 0 || body.dashT > 0) return false;
+  let x = dir.x, y = dir.y;
+  if (Math.hypot(x, y) < 1e-9) { x = body.vx; y = body.vy; }
+  const l = Math.hypot(x, y);
+  if (l < 1e-6) return false;
+  body.dashX = x / l; body.dashY = y / l;
+  body.dashT = DASH.time;
+  body.whipT = DASH.window;
+  body.dashCd = DASH.cooldown + DASH.time;
+  body.vx = body.dashX * body.speed * DASH.mult;
+  body.vy = body.dashY * body.speed * DASH.mult;
+  return true;
+}
+
+export function tickDash(body, dt) {
+  body.dashT = Math.max(0, body.dashT - dt);
+  body.whipT = Math.max(0, body.whipT - dt);
+  body.dashCd = Math.max(0, body.dashCd - dt);
 }
 
 export function tryBrace(body) {

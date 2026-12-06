@@ -62,6 +62,7 @@ const SOUNDS = {
   pluck: () => { pluck(392); pluck(523, 0.09, 0.14); },
   pluck2: () => { pluck(523); pluck(659, 0.07); pluck(784, 0.14); },
   clang: () => bronze(220),
+  dash: () => noise(0.18, { freq: 900, sweep: 2.5, q: 1.2, vol: 0.22, attack: 0.02 }),
   whoosh: () => noise(0.45, { freq: 400, sweep: 6, q: 1.5, vol: 0.35, attack: 0.1 }),
   thud: () => { tone(90, 0.35, { vol: 0.5, bend: 0.5 }); noise(0.2, { freq: 300, vol: 0.2, type: 'lowpass' }); },
   crack: () => {
