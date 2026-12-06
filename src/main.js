@@ -1,33 +1,42 @@
-// Drawing, input and the frame loop. All game rules live in game.js.
-import { ARENA_W, ARENA_H, BODY_RADIUS, STEP, ROUND_TIME, CRUMBLE_TIME } from './config.js';
-import { ropeLength } from './rope.js';
-import { isBracing, makeStepper } from './physics.js';
+// Input, frame loop, and turning game events into feel (shake, dust, sound).
+// Game rules live in game.js; drawing lives in draw.js.
+import { ARENA_W, ARENA_H, STEP } from './config.js';
+import { makeStepper } from './physics.js';
 import { createCampaign, nextRound, stepRound } from './game.js';
 import { chooseEnemyMove } from './enemy.js';
+import { render, banner, GREEK } from './draw.js';
+import { sfx, toggleMute, unlockAudio } from './sound.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
 let run = createCampaign();
-// R: after a result, go on (win) or retry (lose/draw). Mid-round: restart it.
-// After beating round 5: start a new run.
+const fx = { shakeX: 0, shakeY: 0, shake: 0, t: 0, particles: [], fall: null };
+
 function pressR() {
-  if (run.finished) { run = createCampaign(); return; }
+  if (run.finished) { run = createCampaign(); resetFx(); return; }
   if (!run.round.result) run.round.result = 'lose';
   nextRound(run);
+  resetFx();
 }
+function resetFx() { fx.shake = 0; fx.particles = []; fx.fall = null; }
 
 const keys = new Set();
-let bracePressed = false;
+let bracePressed = false, usePressed = false;
 addEventListener('keydown', e => {
-  if (e.code === 'Space') { if (!e.repeat) bracePressed = true; }
+  unlockAudio();
+  if (e.repeat) { keys.add(e.code); return; }
+  if (e.code === 'Space') bracePressed = true;
+  if (e.code === 'KeyE') usePressed = true;
+  if (e.code === 'KeyR') pressR();
+  if (e.code === 'KeyM') toggleMute();
   // stop the page (e.g. itch.io around the game) scrolling while you play
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-  if (e.code === 'KeyR' && !e.repeat) pressR();
   keys.add(e.code);
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
+canvas.addEventListener('pointerdown', unlockAudio);
 
 function inputDir() {
   const k = c => keys.has(c);
@@ -37,91 +46,73 @@ function inputDir() {
   };
 }
 
+function dust(x, y, n, color, speed = 90) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = speed * (0.3 + Math.random());
+    const max = 0.4 + Math.random() * 0.5;
+    fx.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 1.5 + Math.random() * 3, life: max, max, color });
+  }
+}
+
+// game events -> feel
+function handle(ev) {
+  switch (ev.type) {
+    case 'yank': fx.shake = Math.max(fx.shake, Math.min(7, ev.strength * 0.6)); if (ev.strength > 6) sfx('clink'); break;
+    case 'crumble': fx.shake = 9; dust(ev.x, ev.y, 26, GREEK.col, 140); sfx('crack'); break;
+    case 'spawn': sfx('pluck'); break;
+    case 'collect': dust(ev.x, ev.y, 10, GREEK.gold, 60); sfx('pluck2'); break;
+    case 'use':
+      fx.shake = Math.max(fx.shake, 5); dust(ev.x, ev.y, 14, GREEK.gold, 110);
+      sfx(ev.kind === 'swap' ? 'whoosh' : ev.kind === 'stake' ? 'thud' : 'clang');
+      break;
+    case 'fall':
+      fx.fall = { who: ev.who, t: 0 };
+      fx.shake = 10; dust(ev.x, ev.y, 30, GREEK.spike, 160);
+      sfx(ev.who === 'enemy' ? 'roar' : ev.who === 'player' ? 'horn' : 'clang');
+      break;
+  }
+}
+
 function step() {
   const round = run.round;
   if (!round.result) {
     const ai = chooseEnemyMove(round);
-    stepRound(round, { dir: inputDir(), brace: bracePressed }, ai.dir, ai.brace);
+    stepRound(round, { dir: inputDir(), brace: bracePressed, use: usePressed }, ai.dir, ai.brace, STEP, ai.use);
   }
-  bracePressed = false;
+  bracePressed = false; usePressed = false;
+  for (const ev of round.events ?? []) handle(ev);
+  if (round.events) round.events.length = 0;
+
+  fx.t += STEP;
+  if (fx.fall) fx.fall.t += STEP;
+  fx.shake *= 0.86;
+  fx.shakeX = (Math.random() - 0.5) * fx.shake;
+  fx.shakeY = (Math.random() - 0.5) * fx.shake;
+  for (const p of fx.particles) { p.x += p.vx * STEP; p.y += p.vy * STEP; p.vx *= 0.92; p.vy *= 0.92; p.life -= STEP; }
+  fx.particles = fx.particles.filter(p => p.life > 0);
 }
 
-const MESSAGES = { win: 'Round won!', lose: 'You got dragged in', draw: 'Draw: time ran out' };
+const MESSAGES = { win: 'VICTORY', lose: 'DRAGGED IN', draw: 'STALEMATE' };
 const NEXT = { win: 'press R for the next round', lose: 'press R to retry', draw: 'press R to retry' };
 
 function draw() {
+  render(ctx, run, fx);
   const round = run.round;
-  const { def, player, enemy, rope } = round;
-  ctx.clearRect(0, 0, ARENA_W, ARENA_H);
-
-  for (const h of def.hazards) circle(h.x, h.y, h.r, '#5a1e1e', '#c0392b');
-  // pillars go from grey to cracked orange as the rope wears them
-  for (const c of def.pillars) {
-    const w = c.wear / CRUMBLE_TIME;
-    circle(c.x, c.y, c.r, `rgb(${85 + 90 * w}, ${85 - 20 * w}, ${85 - 45 * w})`, w > 0 ? '#e67e22' : '#888');
-    if (w > 0) circle(c.x, c.y, c.r * (1 - w), '#fff0', '#00000088');
-  }
-
-  // rope turns from grey to orange as it gets tight
-  const t = Math.min(1, Math.max(0, (ropeLength(rope) - rope.maxLen * 0.9) / (rope.maxLen * 0.1)));
-  ctx.strokeStyle = `rgb(${150 + 105 * t}, ${150 - 10 * t}, ${150 - 120 * t})`;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  rope.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-  ctx.stroke();
-
-  drawBody(enemy, '#d35454');
-  drawBody(player, '#4a90d9');
-
-  ctx.fillStyle = '#aaa';
-  ctx.font = '14px sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('WASD move   Space brace   R restart   Drag the red enemy into a pit', 12, 22);
-  ctx.textAlign = 'right';
-  ctx.fillText(`Round ${run.index + 1} / 5`, ARENA_W - 12, 22);
-  ctx.fillText(`${Math.max(0, Math.ceil(ROUND_TIME - round.time))}s`, ARENA_W - 12, ARENA_H - 12);
-  ctx.textAlign = 'left';
-  const cd = isBracing(player) ? 'BRACING' : player.braceCd > 0 ? `brace in ${player.braceCd.toFixed(1)}s` : 'brace ready';
-  ctx.fillText(cd, 12, ARENA_H - 12);
-
-  if (run.finished) {
-    banner('You beat all 5 rounds!', 'press R to play again');
-  } else if (round.result) {
-    banner(MESSAGES[round.result], round.result === 'win' && run.index === 4 ? 'press R' : NEXT[round.result]);
-  }
-}
-
-function banner(title, sub) {
-  ctx.fillStyle = '#000a';
-  ctx.fillRect(0, ARENA_H / 2 - 50, ARENA_W, 100);
-  ctx.fillStyle = '#fff';
-  ctx.textAlign = 'center';
-  ctx.font = 'bold 40px sans-serif';
-  ctx.fillText(title, ARENA_W / 2, ARENA_H / 2 + 5);
-  ctx.font = '16px sans-serif';
-  ctx.fillText(sub, ARENA_W / 2, ARENA_H / 2 + 35);
-}
-
-function drawBody(b, color) {
-  circle(b.x, b.y, BODY_RADIUS, color, '#fff0');
-  if (isBracing(b)) circle(b.x, b.y, BODY_RADIUS + 6, '#fff0', '#ffffffaa');
-}
-
-function circle(x, y, r, fill, stroke) {
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = fill; ctx.fill();
-  ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke();
+  // let the fall play before the banner
+  const ready = round.result && (!fx.fall || fx.fall.t > 0.8);
+  if (run.finished) banner(ctx, 'CHAMPION', 'all five rounds won  ·  press R to play again');
+  else if (ready) banner(ctx, MESSAGES[round.result], round.result === 'win' && run.index === 4 ? 'press R' : NEXT[round.result]);
 }
 
 const steps = makeStepper();
 let last = performance.now();
 function frame(now) {
-  const n = steps((now - last) / 1000);
+  const n = steps(Math.max(0, now - last) / 1000);
   last = now;
   for (let i = 0; i < n; i++) step();
   draw();
   requestAnimationFrame(frame);
+// test hook, only with #debug in the address
+if (location.hash.includes('debug')) window.__tether = { get round() { return run.round; }, get run() { return run; }, fx };
 }
 requestAnimationFrame(frame);
-window.__tether = { get round() { return run.round; }, get run() { return run; } };

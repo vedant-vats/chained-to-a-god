@@ -16,7 +16,7 @@ export function createRound(sharedDef) {
   const enemy = createBody(def.enemyStart.x, def.enemyStart.y, {
     speed: def.enemy.speed, mass: def.enemy.mass,
   });
-  return { def, player, enemy, rope: createRope(player, enemy, ROPE_SEGMENTS), result: null, time: 0 };
+  return { def, player, enemy, rope: createRope(player, enemy, ROPE_SEGMENTS), result: null, time: 0, events: [] };
 }
 
 export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP) {
@@ -35,7 +35,10 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP) {
   const shrink = Math.max(0, round.time - SHRINK_START) * SHRINK_RATE;
   setRopeLength(rope, Math.max(ROPE_MIN, ROPE_LENGTH - shrink));
   stepRope(rope, player, enemy, def.pillars, ROPE_ITERATIONS);
+  const before = [player.x, player.y, enemy.x, enemy.y];
   applyRopePull(player, enemy, rope);
+  const moved = Math.hypot(player.x - before[0], player.y - before[1]) + Math.hypot(enemy.x - before[2], enemy.y - before[3]);
+  if (moved > 0.5) round.events.push({ type: 'yank', strength: moved });
   settle(round);
   wearPillars(round, dt);
 
@@ -44,12 +47,17 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP) {
   if (pIn && eIn) round.result = 'draw';
   else if (pIn) round.result = 'lose';
   else if (eIn) round.result = 'win';
+  if (pIn || eIn) {
+    const who = pIn && eIn ? 'both' : pIn ? 'player' : 'enemy';
+    const b = pIn ? player : enemy;
+    round.events.push({ type: 'fall', who, x: b.x, y: b.y });
+  }
   else if (round.time >= ROUND_TIME - 1e-9) round.result = 'draw';
 }
 
 // A tight rope bent round a pillar wears it down; at CRUMBLE_TIME it breaks.
 // Stops "hug a pillar and nobody can ever drag you" stalemates.
-function wearPillars({ rope, def }, dt) {
+function wearPillars({ rope, def, events }, dt) {
   if (ropeLength(rope) < rope.maxLen - 1) return; // slack: no wear
   const pts = rope.points;
   for (const c of def.pillars) {
@@ -59,6 +67,7 @@ function wearPillars({ rope, def }, dt) {
     }
     if (touching) c.wear += dt;
   }
+  for (const c of def.pillars) if (c.wear >= CRUMBLE_TIME) events.push({ type: 'crumble', x: c.x, y: c.y });
   def.pillars = def.pillars.filter(c => c.wear < CRUMBLE_TIME);
 }
 

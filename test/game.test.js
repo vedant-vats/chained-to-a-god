@@ -152,3 +152,26 @@ test('rope starts shrinking at SHRINK_START and stops at ROPE_MIN', () => {
   r.time = 1000; stepRound(r, still, { x: 0, y: 0 }, false);
   assert.ok(r.rope.maxLen >= ROPE_MIN);
 });
+
+test('events: crumbling pillar emits crumble, falling emits fall', () => {
+  const r = createRound(hugDef());
+  const seen = [];
+  for (let i = 0; i < 60 * (CRUMBLE_TIME + 2); i++) {
+    stepRound(r, { dir: { x: 0, y: -1 }, brace: false }, { x: 0, y: -1 }, false);
+    seen.push(...r.events); r.events.length = 0;
+  }
+  assert.ok(seen.some(e => e.type === 'crumble' && e.x === 300 && e.y === 270));
+  assert.ok(seen.some(e => e.type === 'yank' && e.strength > 0));
+
+  const w = createRound(def({ playerStart: { x: 640, y: 270 }, enemyStart: { x: 800, y: 270 } }));
+  stepRound(w, still, { x: 0, y: 0 }, false);
+  assert.deepEqual(w.events.find(e => e.type === 'fall'), { type: 'fall', who: 'enemy', x: w.enemy.x, y: w.enemy.y });
+});
+
+test('a timeout draw has no fall event', () => {
+  const r = createRound(def());
+  r.time = ROUND_TIME;
+  stepRound(r, still, { x: 0, y: 0 }, false);
+  assert.equal(r.result, 'draw');
+  assert.equal(r.events.some(e => e.type === 'fall'), false);
+});

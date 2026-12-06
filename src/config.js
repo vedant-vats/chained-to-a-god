@@ -9,7 +9,7 @@ export const ROPE_DAMPING = 0.9;     // how much rope swing carries over
 
 export const PLAYER_SPEED = 220;     // px per second
 export const PLAYER_MASS = 1;
-export const BODY_RADIUS = 14;
+export const BODY_RADIUS = 18;
 
 export const BRACE_MASS = 5;         // mass while bracing
 export const BRACE_TIME = 1.0;       // seconds
