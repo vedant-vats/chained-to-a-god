@@ -11,7 +11,7 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
 let run = createCampaign();
-const fx = { shakeX: 0, shakeY: 0, shake: 0, t: 0, particles: [], fall: null, lastClink: -1 };
+const fx = { shakeX: 0, shakeY: 0, shake: 0, t: 0, particles: [], fall: null, freeze: 0 };
 
 function pressR() {
   if (run.finished) { run = createCampaign(); resetFx(); return; }
@@ -19,7 +19,7 @@ function pressR() {
   nextRound(run);
   resetFx();
 }
-function resetFx() { fx.shake = 0; fx.particles = []; fx.fall = null; }
+function resetFx() { fx.shake = 0; fx.particles = []; fx.fall = null; fx.freeze = 0; }
 
 const keys = new Set();
 let bracePressed = false, usePressed = false;
@@ -59,18 +59,22 @@ function handle(ev) {
   switch (ev.type) {
     case 'yank':
       // a steady drag fires every step: only real jerks shake the screen (no chain sound: playtest)
-      if (ev.strength > 2.5) fx.shake = Math.max(fx.shake, Math.min(7, ev.strength * 0.6));
+      if (ev.strength > 2.5) {
+        fx.shake = Math.max(fx.shake, Math.min(8, ev.strength * 0.7));
+        // sand kicked up by whoever is being dragged
+        for (const b of [run.round.player, run.round.enemy]) dust(b.x, b.y, 1, GREEK.spike, 40);
+      }
       break;
-    case 'crumble': fx.shake = 9; dust(ev.x, ev.y, 26, GREEK.col, 140); sfx('crack'); break;
+    case 'crumble': fx.shake = 11; fx.freeze = 0.06; dust(ev.x, ev.y, 34, GREEK.col, 170); sfx('crack'); break;
     case 'spawn': sfx('pluck'); break;
     case 'collect': dust(ev.x, ev.y, 10, GREEK.gold, 60); sfx('pluck2'); break;
     case 'use':
-      fx.shake = Math.max(fx.shake, 5); dust(ev.x, ev.y, 14, GREEK.gold, 110);
+      fx.shake = Math.max(fx.shake, 7); fx.freeze = 0.05; dust(ev.x, ev.y, 18, GREEK.gold, 140);
       sfx(ev.kind === 'swap' ? 'whoosh' : ev.kind === 'stake' ? 'thud' : 'clang');
       break;
     case 'fall':
       fx.fall = { who: ev.who, t: 0 };
-      fx.shake = 10; dust(ev.x, ev.y, 30, GREEK.spike, 160);
+      fx.shake = 14; fx.freeze = 0.14; dust(ev.x, ev.y, 40, GREEK.spike, 200);
       sfx(ev.who === 'enemy' ? 'roar' : ev.who === 'player' ? 'horn' : 'clang');
       break;
   }
@@ -78,7 +82,9 @@ function handle(ev) {
 
 function step() {
   const round = run.round;
-  if (!round.result) {
+  // hit-stop: the world freezes for a beat on big moments, effects keep moving
+  if (fx.freeze > 0) fx.freeze -= STEP;
+  else if (!round.result) {
     const ai = chooseEnemyMove(round);
     stepRound(round, { dir: inputDir(), brace: bracePressed, use: usePressed }, ai.dir, ai.brace, STEP, ai.use);
   }
@@ -101,6 +107,16 @@ const NEXT = { win: 'press R for the next round', lose: 'press R to retry', draw
 function draw() {
   render(ctx, run, fx);
   const round = run.round;
+  // short FIGHT flash at the start of every round
+  if (round.time < 0.9 && !round.result) {
+    const a = 1 - round.time / 0.9;
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.font = `600 ${64 + 30 * (1 - a)}px "Cinzel", Georgia, serif`;
+    ctx.fillStyle = GREEK.cream; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '10px';
+    ctx.fillText('FIGHT', ARENA_W / 2, ARENA_H / 2);
+    ctx.restore();
+  }
   // let the fall play before the banner
   const ready = round.result && (!fx.fall || fx.fall.t > 0.8);
   if (run.finished) banner(ctx, 'CHAMPION', 'all five rounds won  ·  press R to play again');

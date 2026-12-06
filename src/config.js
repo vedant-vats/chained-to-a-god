@@ -7,21 +7,21 @@ export const ROPE_SEGMENTS = 20;
 export const ROPE_ITERATIONS = 12;   // constraint passes per step
 export const ROPE_DAMPING = 0.9;     // how much rope swing carries over
 
-export const PLAYER_SPEED = 220;     // px per second
+export const PLAYER_SPEED = 280;     // px per second
 export const PLAYER_MASS = 1;
 export const BODY_RADIUS = 18;
 
 export const BRACE_MASS = 5;         // mass while bracing
 export const BRACE_TIME = 1.0;       // seconds
-export const BRACE_COOLDOWN = 2.0;   // seconds, counted after the brace ends
+export const BRACE_COOLDOWN = 1.5;   // seconds, counted after the brace ends
 export const BRACE_SPEED_MULT = 0.4;
 
-export const ROUND_TIME = 45;      // seconds; no result by then = draw
+export const ROUND_TIME = 30;      // seconds; no result by then = draw
 
 // Anti-stalemate (playtest: hugging a wrapped pillar made every round a draw)
-export const CRUMBLE_TIME = 3;     // seconds of tight rope on a pillar before it breaks
-export const SHRINK_START = 10;    // seconds into a round before the rope starts shortening
-export const SHRINK_RATE = 3;      // px per second
+export const CRUMBLE_TIME = 2;     // seconds of tight rope on a pillar before it breaks
+export const SHRINK_START = 5;    // seconds into a round before the rope starts shortening
+export const SHRINK_RATE = 5;      // px per second
 export const ROPE_MIN = 150;       // rope never gets shorter than this
 
 export const STEP = 1 / 60;
@@ -34,38 +34,38 @@ export const ROUNDS = [
     pillars: [{ x: 480, y: 130, r: 45 }],
     hazards: [{ x: 480, y: 300, r: 50 }, { x: 820, y: 140, r: 40 }],
     playerStart: { x: 160, y: 300 }, enemyStart: { x: 380, y: 420 },
-    enemy: { speed: 150, mass: 1, canBrace: false, smart: false },
+    enemy: { speed: 190, mass: 1, canBrace: false, smart: false },
   },
   { // 2: two pillars, enemy starts using them
     pillars: [{ x: 360, y: 160, r: 40 }, { x: 620, y: 400, r: 40 }],
     hazards: [{ x: 560, y: 250, r: 45 }, { x: 200, y: 460, r: 40 }],
     playerStart: { x: 150, y: 200 }, enemyStart: { x: 380, y: 300 },
-    enemy: { speed: 180, mass: 1, canBrace: false, smart: true },
+    enemy: { speed: 225, mass: 1, canBrace: false, smart: true },
   },
   { // 3: hazard in the middle, enemy can brace
     pillars: [{ x: 260, y: 150, r: 40 }, { x: 700, y: 150, r: 40 }, { x: 480, y: 420, r: 40 }],
     hazards: [{ x: 480, y: 250, r: 55 }],
     playerStart: { x: 200, y: 300 }, enemyStart: { x: 420, y: 380 },
-    enemy: { speed: 190, mass: 1.5, canBrace: true, smart: false },
+    enemy: { speed: 240, mass: 1.5, canBrace: true, smart: false },
   },
   { // 4: two pits in a row, three pillars
     pillars: [{ x: 300, y: 270, r: 40 }, { x: 660, y: 170, r: 40 }, { x: 660, y: 380, r: 40 }],
     hazards: [{ x: 480, y: 270, r: 45 }, { x: 820, y: 270, r: 45 }],
     playerStart: { x: 150, y: 270 }, enemyStart: { x: 360, y: 140 },
-    enemy: { speed: 210, mass: 1.5, canBrace: true, smart: true },
+    enemy: { speed: 260, mass: 1.5, canBrace: true, smart: true },
   },
   { // 5: four pillars, three pits
     pillars: [{ x: 320, y: 180, r: 35 }, { x: 640, y: 180, r: 35 }, { x: 320, y: 360, r: 35 }, { x: 640, y: 360, r: 35 }],
     hazards: [{ x: 480, y: 270, r: 45 }, { x: 160, y: 100, r: 45 }, { x: 800, y: 440, r: 45 }],
     playerStart: { x: 160, y: 270 }, enemyStart: { x: 400, y: 270 },
-    enemy: { speed: 220, mass: 2, canBrace: true, smart: true },
+    enemy: { speed: 275, mass: 2, canBrace: true, smart: true },
   },
 ];
 
 // Pickups (amphorae dropped into the arena)
-export const PICKUP_FIRST = 4;     // seconds into a round before the first one
-export const PICKUP_EVERY = 8;     // seconds after one is taken or expires
-export const PICKUP_TTL = 6;       // seconds it stays on the floor
+export const PICKUP_FIRST = 2;     // seconds into a round before the first one
+export const PICKUP_EVERY = 5;     // seconds after one is taken or expires
+export const PICKUP_TTL = 5;       // seconds it stays on the floor
 export const PICKUP_KINDS = ['reel', 'swap', 'stake'];
 export const REEL_TIME = 0.6;      // seconds the yank lasts
 export const REEL_AMOUNT = 70;     // px the rope is shortened during a yank
