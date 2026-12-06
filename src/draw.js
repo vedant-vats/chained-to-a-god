@@ -139,7 +139,7 @@ function drawColumn(ctx, c, shakeT) {
       for (let j = 1; j <= 3; j++) {
         const nx = x + Math.cos(a + (cr() - 0.5) * 0.6) * c.r * w * j / 3.1;
         const ny = y + Math.sin(a + (cr() - 0.5) * 0.6) * c.r * w * j / 3.1;
-        stroke(ctx, px, py, nx, ny, 1.5, GREEK.crack); px = nx; py = ny;
+        stroke(ctx, px, py, nx, ny, 2.4, GREEK.line); px = nx; py = ny;
       }
     }
   }
@@ -201,7 +201,7 @@ function drawMark(ctx, kind, x, y, s, color) {
 }
 export function drawAmphora(ctx, kind, x, y, t = 0, size = 1) {
   const bob = Math.sin(t * 3) * 2;
-  ctx.save(); ctx.translate(x, y + bob); ctx.scale(size, size);
+  ctx.save(); ctx.translate(x, y + bob); ctx.scale(size * 1.25, size * 1.25);
   ctx.fillStyle = GREEK.shadow; ctx.beginPath(); ctx.ellipse(2, 18 - bob, 11, 4, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = GREEK.cream; ctx.beginPath(); ctx.ellipse(0, 3, 11, 13, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillRect(-4, -16, 8, 8);

@@ -1,39 +1,48 @@
 // One round: player vs enemy on one layout. Pure logic, no drawing.
 import {
   ROPE_SEGMENTS, ROPE_ITERATIONS, STEP, ROUNDS, ROUND_TIME,
-  ROPE_LENGTH, CRUMBLE_TIME, SHRINK_START, SHRINK_RATE, ROPE_MIN,
+  ROPE_LENGTH, CRUMBLE_TIME, SHRINK_START, SHRINK_RATE, ROPE_MIN, REEL_AMOUNT, REEL_TIME,
 } from './config.js';
+import { initPickups, tickPickups, usePickup } from './pickups.js';
 import { createRope, stepRope, ropeLength, setRopeLength } from './rope.js';
 import {
   createBody, moveBody, tryBrace, tickBrace, applyRopePull,
   clampToArena, pushBodyOutOfPillars, inHazard,
 } from './physics.js';
 
-export function createRound(sharedDef) {
+export function createRound(sharedDef, seed = 1) {
   // own copy: pillars crumble during a round, ROUNDS must stay untouched
   const def = { ...sharedDef, pillars: sharedDef.pillars.map(c => ({ ...c, wear: 0 })) };
   const player = createBody(def.playerStart.x, def.playerStart.y);
   const enemy = createBody(def.enemyStart.x, def.enemyStart.y, {
     speed: def.enemy.speed, mass: def.enemy.mass,
   });
-  return { def, player, enemy, rope: createRope(player, enemy, ROPE_SEGMENTS), result: null, time: 0, events: [] };
+  const round = { def, player, enemy, rope: createRope(player, enemy, ROPE_SEGMENTS), result: null, time: 0, events: [] };
+  initPickups(round, seed);
+  return round;
 }
 
-export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP) {
+export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUse = false) {
   if (round.result) return;
   const { player, enemy, rope, def } = round;
   round.time += dt;
 
   if (input.brace) tryBrace(player);
   if (enemyBrace && def.enemy.canBrace) tryBrace(enemy);
+  if (input.use) usePickup(round, 'player');
+  if (enemyUse) usePickup(round, 'enemy');
   tickBrace(player, dt);
   tickBrace(enemy, dt);
+  for (const b of [player, enemy]) b.reelT = Math.max(0, b.reelT - dt);
 
   moveBody(player, input.dir, dt);
   moveBody(enemy, enemyDir, dt);
   settle(round);
   const shrink = Math.max(0, round.time - SHRINK_START) * SHRINK_RATE;
-  setRopeLength(rope, Math.max(ROPE_MIN, ROPE_LENGTH - shrink));
+  // Reel pulls the rope in over the first third of a second, then holds
+  const reelT = Math.max(player.reelT, enemy.reelT);
+  const reel = reelT > 0 ? REEL_AMOUNT * Math.min(1, (REEL_TIME - reelT) / (REEL_TIME / 3)) : 0;
+  setRopeLength(rope, Math.max(ROPE_MIN - reel, ROPE_LENGTH - shrink - reel));
   stepRope(rope, player, enemy, def.pillars, ROPE_ITERATIONS);
   const before = [player.x, player.y, enemy.x, enemy.y];
   applyRopePull(player, enemy, rope);
@@ -41,6 +50,7 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP) {
   if (moved > 0.5) round.events.push({ type: 'yank', strength: moved });
   settle(round);
   wearPillars(round, dt);
+  tickPickups(round, dt);
 
   const pIn = inHazard(player, def.hazards);
   const eIn = inHazard(enemy, def.hazards);
@@ -75,13 +85,16 @@ function settle({ player, enemy, def }) {
   for (const b of [player, enemy]) { pushBodyOutOfPillars(b, def.pillars); clampToArena(b); }
 }
 
+// different pickup drops every time a round starts
+const newSeed = () => Math.floor(Math.random() * 1e9);
+
 // The 5-round run. Win moves on; lose or draw replays the same round.
 export function createCampaign() {
-  return { index: 0, round: createRound(ROUNDS[0]), finished: false };
+  return { index: 0, round: createRound(ROUNDS[0], newSeed()), finished: false };
 }
 
 export function nextRound(c) {
   if (c.round.result === 'win') c.index += 1;
   if (c.index >= ROUNDS.length) { c.finished = true; c.index = ROUNDS.length - 1; return; }
-  c.round = createRound(ROUNDS[c.index]);
+  c.round = createRound(ROUNDS[c.index], newSeed());
 }

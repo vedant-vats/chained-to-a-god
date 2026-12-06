@@ -5,7 +5,7 @@
 // 2. Walk there with grid path finding (A*) round hazards and pillars.
 // 3. Brace when the rope is dragging the enemy toward a nearby hazard.
 import { ARENA_W, ARENA_H, BODY_RADIUS } from './config.js';
-import { ropeEndPull } from './rope.js';
+import { ropeEndPull, ropeLength } from './rope.js';
 
 const DANGER_DIST = 25;    // keep this far from hazard edges
 const BRACE_DIST = 80;     // brace when dragged toward a hazard this close
@@ -160,16 +160,20 @@ export function chooseEnemyMove(round) {
     dir = norm(next.x - enemy.x, next.y - enemy.y);
   }
 
-  let brace = false;
-  if (def.enemy.canBrace) {
-    const pull = ropeEndPull(rope, 'b');
-    if (pull.x || pull.y) {
-      brace = def.hazards.some(h => {
-        const gap = dist(h, enemy) - h.r;
-        const towards = pull.x * (h.x - enemy.x) + pull.y * (h.y - enemy.y) > 0;
-        return gap < BRACE_DIST && towards;
-      });
-    }
+  // is the rope dragging the enemy toward a pit that is close?
+  const pull = ropeEndPull(rope, 'b');
+  const dragged = (pull.x || pull.y) && def.hazards.some(h => {
+    const gap = dist(h, enemy) - h.r;
+    return gap < BRACE_DIST && pull.x * (h.x - enemy.x) + pull.y * (h.y - enemy.y) > 0;
+  });
+  const brace = Boolean(def.enemy.canBrace && dragged);
+
+  // pickups: Swap/Stake to get out of trouble, Reel to finish the player off
+  let use = false;
+  if (enemy.item === 'swap' || enemy.item === 'stake') use = Boolean(dragged);
+  else if (enemy.item === 'reel') {
+    const tight = ropeLength(rope) >= rope.maxLen - 1;
+    use = tight && def.hazards.some(h => dist(h, round.player) - h.r < 90);
   }
-  return { dir, brace };
+  return { dir, brace, use };
 }

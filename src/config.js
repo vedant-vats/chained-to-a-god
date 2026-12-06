@@ -61,3 +61,12 @@ export const ROUNDS = [
     enemy: { speed: 220, mass: 2, canBrace: true, smart: true },
   },
 ];
+
+// Pickups (amphorae dropped into the arena)
+export const PICKUP_FIRST = 4;     // seconds into a round before the first one
+export const PICKUP_EVERY = 8;     // seconds after one is taken or expires
+export const PICKUP_TTL = 6;       // seconds it stays on the floor
+export const PICKUP_KINDS = ['reel', 'swap', 'stake'];
+export const REEL_TIME = 0.6;      // seconds the yank lasts
+export const REEL_AMOUNT = 70;     // px the rope is shortened during a yank
+export const STAKE_R = 26;         // radius of a planted column

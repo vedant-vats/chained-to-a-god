@@ -12,6 +12,8 @@ export function createBody(x, y, opts = {}) {
     speed: opts.speed ?? PLAYER_SPEED,
     braceT: 0,   // seconds of brace left
     braceCd: 0,  // seconds until brace can be used again
+    reelT: 0,    // seconds of a Reel yank left
+    item: null,  // pickup in hand: 'reel' | 'swap' | 'stake' | null
   };
 }
 
@@ -42,7 +44,8 @@ export function tickBrace(body, dt) {
   }
 }
 
-export const effectiveMass = body => (isBracing(body) ? BRACE_MASS : body.mass);
+// heavy while bracing or reeling in
+export const effectiveMass = body => (isBracing(body) || body.reelT > 0 ? BRACE_MASS : body.mass);
 
 // The rope is stretched past its length: pull both ends back along the rope,
 // the lighter body moving more. Pull goes toward the next rope point, so a rope
