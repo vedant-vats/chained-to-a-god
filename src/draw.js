@@ -255,7 +255,7 @@ function heldToken(ctx, b, kind) {
 }
 
 // ---------- HUD ----------
-const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
 const NAMES = { reel: 'REEL', swap: 'SWAP', stake: 'STAKE' };
 const WHAT = { reel: 'yank the chain in', swap: 'trade places', stake: 'plant a column' };
 

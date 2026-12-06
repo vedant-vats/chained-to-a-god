@@ -4,6 +4,7 @@ import {
   CHAIN, ROPE_LENGTH, CRUMBLE_TIME, SHRINK_START, SHRINK_RATE, ROPE_MIN, REEL_AMOUNT, REEL_TIME, CHARGE, DASH,
 } from './config.js';
 import { initPickups, tickPickups, usePickup } from './pickups.js';
+import { initTwists, stepTwists } from './twists.js';
 import { createRope, stepRope, relaxRope, ropeLength, setRopeLength } from './rope.js';
 import {
   createBody, moveBody, updateVelocity, tryBrace, tickBrace, tryDash, tickDash, applyRopePull,
@@ -12,13 +13,14 @@ import {
 
 export function createRound(sharedDef, seed = 1) {
   // own copy: pillars crumble during a round, ROUNDS must stay untouched
-  const def = { ...sharedDef, pillars: sharedDef.pillars.map(c => ({ ...c, wear: 0 })) };
+  const def = { ...sharedDef, pillars: sharedDef.pillars.map(c => ({ ...c, wear: 0 })), hazards: sharedDef.hazards.map(h => ({ ...h })) };
   const player = createBody(def.playerStart.x, def.playerStart.y);
   const enemy = createBody(def.enemyStart.x, def.enemyStart.y, {
     speed: def.enemy.speed, mass: def.enemy.mass,
   });
   const round = { def, player, enemy, rope: createRope(player, enemy, ROPE_SEGMENTS), result: null, time: 0, events: [] };
   initPickups(round, seed);
+  initTwists(round);
   return round;
 }
 
@@ -38,10 +40,11 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUs
   for (const b of [player, enemy]) { b.reelT = Math.max(0, b.reelT - dt); b.snapT = Math.max(0, b.snapT - dt); }
 
   const p0 = [player.x, player.y], e0 = [enemy.x, enemy.y];
+  stepTwists(round, dt);
   moveBody(player, input.dir, dt);
   moveBody(enemy, enemyDir, dt);
   settle(round);
-  const shrink = Math.max(0, round.time - SHRINK_START) * SHRINK_RATE;
+  const shrink = Math.max(0, round.time - SHRINK_START) * (def.shrinkRate ?? SHRINK_RATE);
   // Reel pulls the rope in over the first third of a second, then holds
   const reelT = Math.max(player.reelT, enemy.reelT);
   const reel = reelT > 0 ? REEL_AMOUNT * Math.min(1, (REEL_TIME - reelT) / (REEL_TIME / 3)) : 0;

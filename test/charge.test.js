@@ -58,7 +58,8 @@ test('no new charge during cooldown', () => {
 test('the run-up never heads into a pit or pillar', () => {
   for (const d of ROUNDS.slice(1)) {
     for (let k = 0; k < 6; k++) {
-      const r = createRound({ ...d, playerStart: { x: d.playerStart.x, y: d.playerStart.y + (k - 3) * 10 } }, 60 + k);
+      // twists off: wind or lightning may fairly push the enemy in; this checks the run-up only
+      const r = createRound({ ...d, twists: [], playerStart: { x: d.playerStart.x, y: d.playerStart.y + (k - 3) * 10 } }, 60 + k);
       play(r, 20, flee, x => {
         if (x.ai.state === 'approach') {
           for (const h of x.def.hazards) assert.ok(Math.hypot(x.ai.runTo.x - h.x, x.ai.runTo.y - h.y) >= h.r, 'run-up spot in a pit');

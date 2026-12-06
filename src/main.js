@@ -1,6 +1,6 @@
 // Input, frame loop, and turning game events into feel (shake, dust, sound).
 // Game rules live in game.js; drawing lives in draw.js.
-import { ARENA_W, ARENA_H, STEP } from './config.js';
+import { ARENA_W, ARENA_H, STEP, ROUNDS } from './config.js';
 import { makeStepper } from './physics.js';
 import { createCampaign, nextRound, stepRound } from './game.js';
 import { chooseEnemyMove } from './enemy.js';
@@ -133,7 +133,7 @@ function draw() {
   // let the fall play before the banner
   const ready = round.result && (!fx.fall || fx.fall.t > 0.8);
   if (run.finished) banner(ctx, 'CHAMPION', 'all five rounds won  ·  press R to play again');
-  else if (ready) banner(ctx, MESSAGES[round.result], round.result === 'win' && run.index === 4 ? 'press R' : NEXT[round.result]);
+  else if (ready) banner(ctx, MESSAGES[round.result], round.result === 'win' && run.index === ROUNDS.length - 1 ? 'press R' : NEXT[round.result]);
 }
 
 const steps = makeStepper();

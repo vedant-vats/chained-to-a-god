@@ -4,7 +4,7 @@
 //    hazard. Smart enemies only pick spots where the rope line misses pillars.
 // 2. Walk there with grid path finding (A*) round hazards and pillars.
 // 3. Brace when the rope is dragging the enemy toward a nearby hazard.
-import { ARENA_W, ARENA_H, BODY_RADIUS, CHARGE, STEP, DASH } from './config.js';
+import { ARENA_W, ARENA_H, BODY_RADIUS, CHARGE, STEP, DASH, TWISTS } from './config.js';
 import { ropeEndPull, ropeLength } from './rope.js';
 
 const DANGER_DIST = 25;    // keep this far from hazard edges
@@ -203,7 +203,8 @@ function chargeState(round, goal) {
   }
   if (ai.state === 'cooldown') {
     ai.state = 'normal';
-    ai.cd = CHARGE.cooldown + ((round.rand ? round.rand() : 0.5) - 0.5) * 2 * CHARGE.jitter;
+    const cry = def.twists?.includes('warcry') ? TWISTS.warcry.cooldownMult : 1;
+    ai.cd = (CHARGE.cooldown + ((round.rand ? round.rand() : 0.5) - 0.5) * 2 * CHARGE.jitter) * cry;
   }
   return ai;
 }

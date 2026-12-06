@@ -64,7 +64,7 @@ import { ROUNDS, ROPE_LENGTH, BODY_RADIUS } from '../src/config.js';
 import { createCampaign, nextRound } from '../src/game.js';
 import { chooseEnemyMove } from '../src/enemy.js';
 
-test('there are 5 rounds', () => assert.equal(ROUNDS.length, 5));
+test('there are 9 rounds, Zeus last', () => { assert.equal(ROUNDS.length, 9); assert.equal(ROUNDS.at(-1).god, 'ZEUS'); });
 
 test('every round starts clear of hazards and pillars, rope not over-stretched', () => {
   ROUNDS.forEach((d, i) => {
@@ -77,7 +77,7 @@ test('every round starts clear of hazards and pillars, rope not over-stretched',
   });
 });
 
-test('campaign: win moves on, loss retries, round 5 win finishes', () => {
+test('campaign: win moves on, loss retries, last round win finishes', () => {
   const c = createCampaign();
   assert.equal(c.index, 0);
   c.round.result = 'lose'; nextRound(c);
@@ -85,7 +85,7 @@ test('campaign: win moves on, loss retries, round 5 win finishes', () => {
   assert.equal(c.round.result, null);
   c.round.result = 'win'; nextRound(c);
   assert.equal(c.index, 1);
-  c.index = 4; c.round.result = 'win'; nextRound(c);
+  c.index = ROUNDS.length - 1; c.round.result = 'win'; nextRound(c);
   assert.equal(c.finished, true);
 });
 
