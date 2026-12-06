@@ -6,6 +6,9 @@ export const ROPE_LENGTH = 260;      // px of rope before it pulls
 export const ROPE_SEGMENTS = 20;
 export const ROPE_ITERATIONS = 12;   // constraint passes per step
 export const ROPE_DAMPING = 0.9;     // how much rope swing carries over
+// Springy chain: each step only CHAIN.spring of the stretch is pulled back (1 = rigid),
+// and it can never stretch more than CHAIN.stretch of its length
+export const CHAIN = { spring: 0.35, stretch: 0.15 };
 
 export const PLAYER_SPEED = 330;     // px per second
 export const PLAYER_MASS = 1;

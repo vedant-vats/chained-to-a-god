@@ -112,3 +112,17 @@ test('momentum: speed never passes MAX_SPEED', () => {
     for (const b of [r.player, r.enemy]) assert.ok(Math.hypot(b.vx, b.vy) <= MAX_SPEED + 1e-6);
   }
 });
+
+import { CHAIN } from '../src/config.js';
+import { ropeLength as lenOf } from '../src/rope.js';
+
+test('springy chain: stretches under a hard yank but never past CHAIN.stretch', () => {
+  const r = createRound(flat({ playerStart: { x: 300, y: 270 }, enemyStart: { x: 540, y: 270 } }));
+  let most = 0;
+  for (let i = 0; i < 90; i++) {
+    stepRound(r, { dir: { x: -1, y: 0 }, brace: false, dash: i === 0 }, { x: 1, y: 0 }, false);
+    most = Math.max(most, lenOf(r.rope) / r.rope.maxLen);
+  }
+  if (CHAIN.spring < 1) assert.ok(most > 1.01, `stretched to ${most.toFixed(3)}`);
+  assert.ok(most <= 1 + CHAIN.stretch + 0.02, `stretched to ${most.toFixed(3)}`);
+});

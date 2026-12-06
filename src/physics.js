@@ -102,13 +102,18 @@ export const effectiveMass = body => {
 // The rope is stretched past its length: pull both ends back along the rope,
 // the lighter body moving more. Pull goes toward the next rope point, so a rope
 // wrapped round a pillar drags you toward the pillar, not toward the other body.
-export function applyRopePull(a, b, rope) {
+export function applyRopePull(a, b, rope, spring = 1, maxStretch = Infinity) {
   const pa = ropeEndPull(rope, 'a');
   const pb = ropeEndPull(rope, 'b');
+  const excess = Math.hypot(pa.x, pa.y);
+  if (excess === 0) return;
+  // springy: pull back only part of the stretch each step, all of it past the limit
+  const limit = maxStretch * rope.maxLen;
+  const k = excess > limit ? (excess - limit + (limit * spring)) / excess : spring;
   const ia = 1 / effectiveMass(a), ib = 1 / effectiveMass(b);
   const wa = ia / (ia + ib), wb = ib / (ia + ib);
-  a.x += pa.x * wa; a.y += pa.y * wa;
-  b.x += pb.x * wb; b.y += pb.y * wb;
+  a.x += pa.x * wa * k; a.y += pa.y * wa * k;
+  b.x += pb.x * wb * k; b.y += pb.y * wb * k;
 }
 
 export function clampToArena(body, w = ARENA_W, h = ARENA_H) {

@@ -1,7 +1,7 @@
 // One round: player vs enemy on one layout. Pure logic, no drawing.
 import {
   ROPE_SEGMENTS, ROPE_ITERATIONS, STEP, ROUNDS, ROUND_TIME,
-  ROPE_LENGTH, CRUMBLE_TIME, SHRINK_START, SHRINK_RATE, ROPE_MIN, REEL_AMOUNT, REEL_TIME, CHARGE, DASH,
+  CHAIN, ROPE_LENGTH, CRUMBLE_TIME, SHRINK_START, SHRINK_RATE, ROPE_MIN, REEL_AMOUNT, REEL_TIME, CHARGE, DASH,
 } from './config.js';
 import { initPickups, tickPickups, usePickup } from './pickups.js';
 import { createRope, stepRope, relaxRope, ropeLength, setRopeLength } from './rope.js';
@@ -59,7 +59,7 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUs
     round.events.push({ type: 'snap', who: 'player', x: enemy.x, y: enemy.y });
   }
   const before = [player.x, player.y, enemy.x, enemy.y];
-  applyRopePull(player, enemy, rope);
+  applyRopePull(player, enemy, rope, CHAIN.spring, CHAIN.stretch);
   const moved = Math.hypot(player.x - before[0], player.y - before[1]) + Math.hypot(enemy.x - before[2], enemy.y - before[3]);
   if (moved > 0.5) round.events.push({ type: 'yank', strength: moved });
   settle(round);
