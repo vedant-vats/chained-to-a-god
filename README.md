@@ -6,7 +6,7 @@ Climb Mount Olympus one god at a time, from Dionysus to Zeus. Walk away to pull 
 
 **Play it:** [vedantvats.itch.io/chained-to-a-god](https://vedantvats.itch.io/chained-to-a-god) (browser, desktop and phone)
 
-> **Status: in development.** This is an early build. Difficulty is set low on purpose, and I will tune it from player feedback. Comments and bug reports are welcome, on itch or as GitHub issues.
+> **Status: development stopped.** Testers beat every god in two tries or fewer, and three fixes didn't solve it. I wrote up what happened and why: [postmortem](https://vedant-vats.github.io/chained-to-a-god/postmortem/).
 
 ## Controls
 

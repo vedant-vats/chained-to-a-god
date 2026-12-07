@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chained to a God: postmortem</title>
+<meta name="description" content="Why I stopped working on Chained to a God: a dominant strategy I couldn't design out, three fixes I tried, and what I'd do differently.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Spectral:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an honest designer's notebook; calm, specific, no spin.
+   IDEA: a red-figure pot: dark glaze field, terracotta figures, a meander band between sections.
+   PICTURE: the game's own arenas, plus the bot results laid out like a scoreboard.
+   COLOUR and TYPE: glaze #1a1411, clay #c4654a, cream #e8d6b5, gold #cfa65a. Cinzel for titles, Spectral for text.
+   LAYOUT: one reading column, wide figures, a results table that stacks on phones. */
+:root{color-scheme:dark;--bg:#1a1411;--panel:#241a15;--ink:#e8d6b5;--soft:#b8a68a;--clay:#c4654a;--gold:#cfa65a;--line:#3a2e27}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 Spectral,Georgia,serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:800;letter-spacing:.04em;line-height:1.1;text-wrap:balance}
+h2{font-size:clamp(26px,3.6vw,38px);margin:0 0 16px;color:var(--ink)}
+h3{font-size:19px;margin:26px 0 6px;color:var(--gold)}
+p{margin:0 0 14px;max-width:66ch}
+a{color:var(--gold);text-underline-offset:3px}
+.band{padding:clamp(36px,5vw,72px) max(5vw,18px)}
+.col{max-width:900px;margin:0 auto}
+img{display:block;width:100%;height:auto;border-radius:3px}
+figcaption{font-size:14px;color:var(--soft);margin-top:8px}
+.key{height:12px;margin:0 auto;max-width:900px;background:repeating-linear-gradient(90deg,var(--gold) 0 2px,transparent 2px 14px);opacity:.5}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero h1{font-size:clamp(44px,8vw,88px);margin:0 0 6px}
+.hero .sub{font-family:Cinzel,serif;color:var(--gold);letter-spacing:.2em;font-size:clamp(14px,1.8vw,18px);margin-bottom:22px}
+.lede{font-size:clamp(19px,2.2vw,23px);line-height:1.45;max-width:36ch}
+.meta{color:var(--soft);font-size:15px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 28px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1.5px solid var(--gold);color:var(--ink);text-decoration:none;border-radius:3px;font-size:16px}
+.btn.main{background:var(--clay);border-color:var(--clay)}
+.btn:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+</style>
+<header class="band hero"><div class="col">
+  <h1>Chained to a God</h1>
+  <div class="sub">A postmortem</div>
+  <p class="lede">I built a physics duel where you and a Greek god share a chain. Players liked it, then beat every god in two tries or fewer. I tried three fixes, none of them worked, and I stopped. This is why.</p>
+  <p class="meta">Vedant Vats · December 2026 · browser game, PC and phone · about a week of work</p>
+  <div class="btns">
+    <a class="btn main" href="https://vedant-vats.github.io/chained-to-a-god/">Play the final build</a>
+    <a class="btn" href="https://github.com/vedant-vats/chained-to-a-god">Code and tests</a>
+  </div>
+  <figure style="margin:0"><img src="img/zeus.webp" width="1280" height="720" alt="Zeus's arena: the player and the god joined by a chain, a lightning strike, pits at the edges."><figcaption>The last god, Zeus. Each god changes the arena: wine, wind, orbiting columns, lava, lightning.</figcaption></figure>
+</div></header>
+<div class="key"></div>
+
+<section class="band"><div class="col">
+  <h2>What I was making</h2>
+  <p>The pitch was one rule: you and your opponent are chained together, nobody can shoot, and you win by dragging them into a pit. The chain wraps around columns, so a column gives you leverage. I wanted a duel about position and timing, where the chain itself is the weapon.</p>
+  <p>Over the week it grew into nine gods to climb, from Dionysus to Zeus, each with an arena twist: spilled wine you slip on, gusts of wind, orbiting columns, pits that breathe, a war cry that doubles the god's charges, and lightning. I set one design rule early: <b>the god fights the same way in every round, and difficulty comes from the arena.</b> I also made every arena point-symmetric, so neither side starts with an advantage.</p>
+  <h3>What went right before it went wrong</h3>
+  <p>My first playtest found a dominant strategy: hug a column with the chain wrapped around it and nobody can drag anybody, so every round ended in a draw. I made columns crumble under chain tension and made the chain shrink over time, and the stalemate was gone. That loop worked. The later ones didn't.</p>
+</div></section>
+
+<style>
+.alert{background:var(--panel);border-left:4px solid var(--clay)}
+.big{font-family:Cinzel,serif;font-size:clamp(40px,7vw,72px);color:var(--clay);line-height:1;margin:6px 0 10px}
+</style>
+<section class="band alert"><div class="col">
+  <h2>The problem</h2>
+  <div class="big">2 tries</div>
+  <p>That was the most any tester needed for any god. I asked how they won. They all did the same simple thing: walk away from the god and drag him across the nearest pit. None of the columns, dashes, pickups or arena twists mattered.</p>
+  <p>I confirmed it with code. For the trailer I had written a 30-line bot that only walks to the far side of the nearest pit and pulls. It beat all nine gods on camera, Zeus included. Reading the god's logic showed why: when you dragged him toward a pit, all he did was brace. He never stepped out of the line of the pull.</p>
+</div></section>
+
+<style>
+.tbl{width:100%;border-collapse:collapse;font-size:15px;margin:18px 0 8px}
+.tbl th,.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.tbl th:first-child,.tbl td:first-child{text-align:left;font-family:Cinzel,serif;letter-spacing:.05em}
+.tbl thead th{color:var(--gold);font-weight:600;font-family:Spectral,serif;font-size:14px;white-space:normal;vertical-align:bottom}
+.tbl .hi{color:var(--clay);font-weight:600}
+.scroll{overflow-x:auto}
+.note{font-size:14px;color:var(--soft)}
+</style>
+<section class="band"><div class="col">
+  <h2>Three fixes, and why each one failed</h2>
+  <p>To measure each fix I ran the simple bot against every god, 30 rounds each, and counted how often it won on a single try. The numbers are noisy (the bot sometimes walks into pits a careful human would avoid), but the direction of each change was clear.</p>
+
+  <h3>1. The god sidesteps</h3>
+  <p>When the chain dragged him toward a pit, the god now stepped sideways out of the line of pull instead of just bracing. It barely changed the results. Testing it turned up something worse: in two arenas the god started within one dash of the centre pit, so dashing away at the start won the round instantly, every time. I moved those starting positions.</p>
+
+  <h3>2. The edge grab</h3>
+  <p>Slipping over a pit's edge no longer meant falling. You hung on for 0.7 seconds and could climb back out unless the other side kept pulling. Against the simple bot this worked: it won 0% of rounds on the four centre-pit gods. But the testers found that <b>every round became a stalemate.</b> Both sides could now save themselves, so nobody fell, and the 30-second timer ran out. I removed it.</p>
+
+  <div class="scroll"><table class="tbl">
+    <thead><tr><th>God</th><th>Original</th><th>With sidestep</th><th>With edge grab</th><th>Edge grab: draws</th></tr></thead>
+    <tbody>
+      <tr><td>Dionysus</td><td>53%</td><td>50%</td><td>50%</td><td>47%</td></tr>
+      <tr><td>Hermes</td><td>50%</td><td>43%</td><td>33%</td><td>30%</td></tr>
+      <tr><td>Apollo</td><td>67%</td><td>67%</td><td class="hi">0%</td><td class="hi">67%</td></tr>
+      <tr><td>Hephaestus</td><td>0%</td><td>0%</td><td class="hi">0%</td><td class="hi">67%</td></tr>
+      <tr><td>Ares</td><td>23%</td><td>63%</td><td class="hi">0%</td><td class="hi">97%</td></tr>
+      <tr><td>Perseus</td><td>27%</td><td>30%</td><td class="hi">0%</td><td class="hi">100%</td></tr>
+      <tr><td>Kratos</td><td>43%</td><td>33%</td><td>27%</td><td>17%</td></tr>
+      <tr><td>Heracles</td><td>47%</td><td>40%</td><td>30%</td><td>67%</td></tr>
+      <tr><td>Zeus</td><td>37%</td><td>37%</td><td>33%</td><td>23%</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">How often the simple "walk away and pull" bot won a single round, 30 rounds per god. The last column is how often a round ran out of time with nobody falling. The bot also drew a lot against Ares (70%) and Perseus (53%) in the original build, and the "With sidestep" column includes the moved starting positions.</p>
+
+  <h3>3. Stopping</h3>
+  <p>With the edge grab gone, the game was back to roughly where it started. The next fix would have been a smarter, more aggressive god. After three rounds of fixes that each moved the problem somewhere else, I decided the core needed rethinking, not another patch.</p>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" style="background:var(--panel)"><div class="col">
+  <h2>Why I think it failed</h2>
+  <div class="two">
+    <div>
+      <p><b>A tug of war has a narrow middle.</b> Pulling is the only verb, and it's symmetric. Every way I made the god harder to drag also made him harder to finish, and the same rules applied to the player. So the game kept flipping between "too easy" and "nobody can win", with very little room between.</p>
+      <p><b>Arena twists couldn't fix a weak core.</b> My rule that difficulty comes from each god's arena was sound, but wind and lightning only decorate a duel. They can't make up for an opponent who doesn't fight back.</p>
+      <p><b>I polished before I proved it.</b> Art, music, nine arenas, phone controls and a trailer all came before anyone outside my head had played it. The first outside playtest should have come on day two, in grey boxes.</p>
+    </div>
+    <figure style="margin:0"><img src="img/forge.webp" width="1280" height="720" alt="Hephaestus's forge arena with lava pits and anvil columns." loading="lazy"><figcaption>Hephaestus's forge. Each arena looked different, but the winning move was the same in all of them.</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="band"><div class="col">
+  <h2>What I'd do differently</h2>
+  <p><b>Design the opponent's attack first.</b> The god was built to react. If I started again, I'd make him take the initiative: wrap columns himself, punish a player who turns away to pull, and force the player to defend. Then I'd tune defence.</p>
+  <p><b>Put a dumb bot in the loop from day one.</b> The 30-line bot found the dominant strategy in seconds. If it had been running against every build, I'd have seen the problem a week earlier.</p>
+  <p><b>Test with strangers before adding content.</b> Friends and I had learned how to play "properly". New players went straight for the simplest strategy, which is exactly what a design has to survive.</p>
+  <h3>What I'm keeping</h3>
+  <p>The chain physics (a rope that wraps around columns and wears them down), the phone controls, the telegraphed charge, and the habit of measuring changes with bots and test counts. The build stays online as a finished prototype.</p>
+</div></section>
+
+<style>
+footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px}
+footer .row{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center}
+</style>
+<footer class="band"><div class="col row">
+  <span style="font-family:Cinzel,serif;color:var(--ink)">Vedant Vats</span>
+  <a href="https://vedant-vats.github.io/chained-to-a-god/">Play it</a>
+  <a href="https://github.com/vedant-vats/chained-to-a-god">GitHub</a>
+  <a href="https://vedant-vats.github.io/habit/case-study/">Habit case study</a>
+  <a href="https://www.linkedin.com/in/vatsvedant">LinkedIn</a>
+</div></footer>
+
+</body>
+</html>
