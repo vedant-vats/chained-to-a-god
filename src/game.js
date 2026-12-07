@@ -1,6 +1,6 @@
 // One round: player vs enemy on one layout. Pure logic, no drawing.
 import {
-  ROPE_SEGMENTS, ROPE_ITERATIONS, STEP, ROUNDS, ROUND_TIME,
+  ROPE_SEGMENTS, ROPE_ITERATIONS, STEP, ROUNDS, ROUND_TIME, EDGE,
   CHAIN, ROPE_LENGTH, CRUMBLE_TIME, SHRINK_START, SHRINK_RATE, ROPE_MIN, REEL_AMOUNT, REEL_TIME, CHARGE, DASH,
 } from './config.js';
 import { initPickups, tickPickups, usePickup } from './pickups.js';
@@ -18,7 +18,7 @@ export function createRound(sharedDef, seed = 1) {
   const enemy = createBody(def.enemyStart.x, def.enemyStart.y, {
     speed: def.enemy.speed, mass: def.enemy.mass,
   });
-  const round = { def, player, enemy, rope: createRope(player, enemy, ROPE_SEGMENTS), result: null, time: 0, events: [] };
+  const round = { def, player, enemy, rope: createRope(player, enemy, ROPE_SEGMENTS), result: null, time: 0, events: [], edge: { player: 0, enemy: 0 } };
   initPickups(round, seed);
   initTwists(round);
   return round;
@@ -73,8 +73,8 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUs
   wearPillars(round, dt);
   tickPickups(round, dt);
 
-  const pIn = inHazard(player, def.hazards);
-  const eIn = inHazard(enemy, def.hazards);
+  const pIn = overEdge(round, 'player', player, def.hazards, dt);
+  const eIn = overEdge(round, 'enemy', enemy, def.hazards, dt);
   if (pIn && eIn) round.result = 'draw';
   else if (pIn) round.result = 'lose';
   else if (eIn) round.result = 'win';
@@ -84,6 +84,17 @@ export function stepRound(round, input, enemyDir, enemyBrace, dt = STEP, enemyUs
     round.events.push({ type: 'fall', who, x: b.x, y: b.y });
   }
   else if (round.time >= ROUND_TIME - 1e-9) round.result = 'draw';
+}
+
+// Edge grab: true once the body has fallen in. Over the edge, it hangs on for EDGE.hold seconds
+// (and can climb back out, which wears the hang off at twice the speed); dragged past EDGE.deep x the radius it falls at once.
+function overEdge(round, who, body, hazards, dt) {
+  const h = hazards.find(h => Math.hypot(body.x - h.x, body.y - h.y) < h.r);
+  if (!h) { round.edge[who] = Math.max(0, round.edge[who] - dt * 2); return false; } // climbing out: the hang wears off
+  if (Math.hypot(body.x - h.x, body.y - h.y) < h.r * EDGE.deep) return true;
+  if (round.edge[who] === 0) round.events.push({ type: 'edge', who, x: body.x, y: body.y });
+  round.edge[who] += dt;
+  return round.edge[who] >= EDGE.hold;
 }
 
 // Enemy Charge: once the chain went slack during the sprint, the moment it

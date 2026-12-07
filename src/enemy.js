@@ -8,7 +8,9 @@ import { ARENA_W, ARENA_H, BODY_RADIUS, CHARGE, STEP, DASH, TWISTS } from './con
 import { ropeEndPull, ropeLength } from './rope.js';
 
 const DANGER_DIST = 25;    // keep this far from hazard edges
-const BRACE_DIST = 80;     // brace when dragged toward a hazard this close
+const BRACE_DIST = 80;     // react when dragged toward a hazard this close
+const EDGE_DIST = 35;      // this close to the edge, plant your feet instead of stepping
+const SIDESTEP = { drag: 40, time: 0.8, rest: 1.2 }; // px/s toward the pit that counts as losing; seconds
 
 const norm = (x, y) => { const d = Math.hypot(x, y); return d < 1e-9 ? { x: 0, y: 0 } : { x: x / d, y: y / d }; };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -214,6 +216,8 @@ export function chooseEnemyMove(round) {
   const goal = pickGoal(round);
   round.aiGoal = goal;
   const ai = chargeState(round, goal);
+  // never break off to charge while the player hangs over a pit edge: finish the pull
+  if ((round.edge?.player ?? 0) > 0 && (ai.state === 'windup' || ai.state === 'approach')) { ai.state = 'normal'; ai.cd = 1; enemy.speedMult = 1; }
 
   let dir = { x: 0, y: 0 };
   if (ai.state === 'windup') {
@@ -232,10 +236,42 @@ export function chooseEnemyMove(round) {
 
   // is the rope dragging the enemy toward a pit that is close?
   const pull = ropeEndPull(rope, 'b');
-  const dragged = (pull.x || pull.y) && def.hazards.some(h => {
+  let danger = null;
+  if (pull.x || pull.y) for (const h of def.hazards) {
     const gap = dist(h, enemy) - h.r;
-    return gap < BRACE_DIST && pull.x * (h.x - enemy.x) + pull.y * (h.y - enemy.y) > 0;
-  });
+    if (gap < BRACE_DIST && pull.x * (h.x - enemy.x) + pull.y * (h.y - enemy.y) > 0 && (!danger || gap < danger.gap)) danger = { h, gap };
+  }
+  const dragged = Boolean(danger);
+  // sidestep: walk out of the line of pull, to the side away from the pit centre, leaning against the pull
+  // only when it is really losing ground (being dragged toward that pit), not while it is the one pulling;
+  // a sidestep lasts at most SIDESTEP.time, then it goes back on the attack for SIDESTEP.rest
+  ai.sideT = Math.max(0, (ai.sideT ?? 0) - STEP);
+  ai.sideRest = Math.max(0, (ai.sideRest ?? 0) - STEP);
+  const toPit = danger && norm(danger.h.x - enemy.x, danger.h.y - enemy.y);
+  const losing = danger && enemy.vx * toPit.x + enemy.vy * toPit.y > SIDESTEP.drag;
+  if (losing && ai.sideT <= 0 && ai.sideRest <= 0) { ai.sideT = SIDESTEP.time; ai.sideRest = SIDESTEP.time + SIDESTEP.rest; }
+  if (danger && ai.sideT > 0 && ai.state === 'normal') {
+    const p = norm(pull.x, pull.y);
+    let side = { x: -p.y, y: p.x };
+    if (side.x * (enemy.x - danger.h.x) + side.y * (enemy.y - danger.h.y) < 0) side = { x: -side.x, y: -side.y };
+    dir = norm(side.x - p.x * 0.3, side.y - p.y * 0.3);
+  }
+  // parked at its goal with a slack chain: back away from the player until the chain bites
+  if (ai.state === 'normal' && goal && dist(enemy, goal) <= 8 && ropeLength(rope) < rope.maxLen - 2) dir = norm(enemy.x - round.player.x, enemy.y - round.player.y);
+
+  // edge grab: hanging on, climb straight out; the player hanging on, keep the chain taut and walk away
+  const hangingIn = def.hazards.find(h => (round.edge?.enemy ?? 0) > 0 && dist(h, enemy) < h.r);
+  if (hangingIn) dir = norm(enemy.x - hangingIn.x, enemy.y - hangingIn.y);
+  else if ((round.edge?.player ?? 0) > 0) {
+    // head for the far side of that pit, so the chain pulls the player across its centre
+    const P = round.player, pit = def.hazards.find(h => dist(h, P) < h.r);
+    // from the far side, walk away and drag them across; from the near side, stand still so the chain doesn't pull them out
+    if (pit) {
+      const farSide = (enemy.x - pit.x) * (pit.x - P.x) + (enemy.y - pit.y) * (pit.y - P.y) > 0;
+      dir = farSide ? norm(enemy.x - P.x, enemy.y - P.y) : { x: 0, y: 0 };
+    }
+  }
+
   // reading the player's dash: brace a moment after it starts (only enemies that can brace)
   if (round.player.dashT > 0 && ai.dashSeen === undefined) ai.dashSeen = DASH.enemyReact;
   let readDash = false;
@@ -243,7 +279,7 @@ export function chooseEnemyMove(round) {
     ai.dashSeen -= STEP;
     if (ai.dashSeen <= 0) { readDash = true; ai.dashSeen = undefined; }
   }
-  const brace = Boolean(def.enemy.canBrace && ((dragged && ai.state === 'normal') || readDash));
+  const brace = Boolean(def.enemy.canBrace && ((dragged && danger.gap < EDGE_DIST && ai.state === 'normal') || readDash));
 
   // pickups: Swap/Stake to get out of trouble, Reel to finish the player off
   let use = false;

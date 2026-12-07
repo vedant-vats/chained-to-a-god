@@ -1,6 +1,6 @@
 // Old Greek red-figure look: dark glaze field, clay columns, black pits,
 // cream chain, hand-drawn wobble. Everything here only draws.
-import { ARENA_W, ARENA_H, BODY_RADIUS, CRUMBLE_TIME, ROUND_TIME } from './config.js';
+import { ARENA_W, ARENA_H, BODY_RADIUS, CRUMBLE_TIME, ROUND_TIME, EDGE } from './config.js';
 import { isBracing } from './physics.js';
 
 export const GREEK = {
@@ -529,6 +529,14 @@ export function render(ctx, run, fx) {
   drawFighter(ctx, enemy, player, T.enemy ?? ENEMY_LOOK, 5, scaleOf('enemy'));
   drawFighter(ctx, player, enemy, PLAYER_LOOK, 3, scaleOf('player'));
   if (enemy.item && !round.result) heldToken(ctx, enemy, enemy.item);
+  // edge grab: a red ring that runs out while a fighter hangs over a pit
+  for (const [who, b] of [['enemy', enemy], ['player', player]]) {
+    const t = round.edge?.[who] ?? 0;
+    if (t <= 0 || round.result) continue;
+    const left = 1 - t / EDGE.hold, wob = Math.sin(fx.t * 40) * 2;
+    ctx.strokeStyle = GREEK.clayRed; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(b.x + wob, b.y, BODY_RADIUS + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
+  }
 
   ambient(ctx, fx.t);
   if (fx.bolt && fx.bolt.t < 0.25) drawBolt(ctx, fx.bolt.x, fx.bolt.y, 1 - fx.bolt.t / 0.25);

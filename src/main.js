@@ -207,6 +207,7 @@ function handle(ev) {
       fx.bolt = { x: ev.x, y: ev.y, t: 0 }; fx.flash = 1; fx.shake = 14; fx.freeze = 0.06;
       dust(ev.x, ev.y, 30, '#cfe0ff', 220); sfx('thunder');
       break;
+    case 'edge': fx.shake = Math.max(fx.shake, 6); dust(ev.x, ev.y, 12, GREEK.spike, 90); sfx('crack'); break;
     case 'fall':
       fx.fall = { who: ev.who, t: 0 };
       fx.shake = 14; fx.freeze = 0.14; dust(ev.x, ev.y, 40, GREEK.spike, 200);
@@ -280,4 +281,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // test hook, only with #debug in the address
-if (location.hash.includes('debug')) window.__tether = { get round() { return run.round; }, get run() { return run; }, fx, menu, touch, keys, get mode() { return mode; }, get intro() { return intro; } };
+if (location.hash.includes('debug')) window.__tether = { get round() { return run.round; }, get run() { return run; }, fx, menu, touch, keys, begin, toMenu, get mode() { return mode; }, get intro() { return intro; } };

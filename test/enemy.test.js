@@ -37,15 +37,55 @@ test('brace is always false when the enemy cannot brace', () => {
   assert.equal(chooseEnemyMove(r).brace, false);
 });
 
-test('enemy braces when the rope drags it toward a close hazard', () => {
+test('while the enemy is the one pulling, it keeps heading for its goal', () => {
   const r = createRound(base({
     hazards: [{ x: 420, y: 160, r: 30 }],
     playerStart: { x: 200, y: 160 },
     enemyStart: { x: 200 + ROPE_LENGTH + 60, y: 160 },
     enemy: { speed: 150, mass: 1, canBrace: true, smart: false },
   }));
-  // starts 60 px past rope length, so the rope pulls the enemy toward the hazard
+  r.enemy.vx = 80; // winning the tug, moving away from the pit
+  const m = chooseEnemyMove(r);
+  assert.ok(Math.abs(m.dir.y) < 0.7, `no sidestep, dir ${JSON.stringify(m.dir)}`);
+});
+
+test('dragged toward a pit, the enemy sidesteps out of the line of pull', () => {
+  const r = createRound(base({
+    hazards: [{ x: 420, y: 160, r: 30 }],
+    playerStart: { x: 200, y: 160 },
+    enemyStart: { x: 200 + ROPE_LENGTH + 60, y: 160 },
+    enemy: { speed: 150, mass: 1, canBrace: true, smart: false },
+  }));
+  // starts 60 px past rope length (70 px from the pit edge), so the rope pulls it toward the pit
+  r.enemy.vx = -80; // already being dragged
+  const m = chooseEnemyMove(r);
+  assert.ok(Math.abs(m.dir.y) > 0.7, `steps sideways, dir ${JSON.stringify(m.dir)}`);
+  assert.ok(m.dir.x >= 0, `never steps toward the pit, dir ${JSON.stringify(m.dir)}`);
+  assert.equal(m.brace, false);
+});
+
+test('right at the pit edge, the enemy braces as a last resort', () => {
+  const r = createRound(base({
+    hazards: [{ x: 470, y: 160, r: 30 }],
+    playerStart: { x: 200, y: 160 },
+    enemyStart: { x: 200 + ROPE_LENGTH + 60, y: 160 },
+    enemy: { speed: 150, mass: 1, canBrace: true, smart: false },
+  }));
+  // 20 px from the edge
+  r.enemy.vx = -80;
   assert.equal(chooseEnemyMove(r).brace, true);
+});
+
+test('the sidestep picks the side away from the pit centre', () => {
+  const r = createRound(base({
+    hazards: [{ x: 420, y: 175, r: 30 }],
+    playerStart: { x: 200, y: 160 },
+    enemyStart: { x: 200 + ROPE_LENGTH + 60, y: 160 },
+    enemy: { speed: 150, mass: 1, canBrace: true, smart: false },
+  }));
+  // the pit sits a little below the line of pull, so stepping up clears it sooner
+  r.enemy.vx = -80;
+  assert.ok(chooseEnemyMove(r).dir.y < -0.5);
 });
 
 test('smart enemy picks a spot whose rope line misses every pillar', async () => {
@@ -88,4 +128,23 @@ test('enemy target never sits inside a pillar', async () => {
   const r = createRound(base({ pillars: [{ x: 600, y: 270, r: 50 }], enemy: { speed: 150, mass: 1, canBrace: false, smart: true } }));
   const g = pickGoal(r);
   assert.ok(Math.hypot(g.x - 600, g.y - 270) >= 50, JSON.stringify(g));
+});
+
+test('hanging over a pit edge, the enemy climbs straight out', () => {
+  const r = createRound(base({ hazards: [{ x: 600, y: 270, r: 40 }], playerStart: { x: 300, y: 270 }, enemyStart: { x: 570, y: 270 } }));
+  r.edge.enemy = 0.2;
+  const m = chooseEnemyMove(r);
+  assert.ok(m.dir.x < -0.9, `climbs away from the pit centre, dir ${JSON.stringify(m.dir)}`);
+});
+
+test('when the player is hanging over an edge, the enemy keeps them there', () => {
+  // enemy on the far side of the pit: walk away, dragging the player across it
+  const r = createRound(base({ hazards: [{ x: 400, y: 270, r: 40 }], playerStart: { x: 380, y: 270 }, enemyStart: { x: 600, y: 270 } }));
+  r.edge.player = 0.2;
+  assert.ok(chooseEnemyMove(r).dir.x > 0.9);
+  // enemy on the near side: stand still instead of pulling the player back out
+  const r2 = createRound(base({ hazards: [{ x: 400, y: 270, r: 40 }], playerStart: { x: 420, y: 270 }, enemyStart: { x: 600, y: 270 } }));
+  r2.edge.player = 0.2;
+  const d = chooseEnemyMove(r2).dir;
+  assert.equal(Math.hypot(d.x, d.y), 0);
 });

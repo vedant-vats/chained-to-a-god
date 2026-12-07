@@ -16,6 +16,9 @@ export const ACCEL = 14;             // how fast you reach your walking speed (p
 export const MAX_SPEED = 700;       // px per second, yanks included
 export const BODY_RADIUS = 18;
 
+// Edge grab: a body whose centre slips over a pit's edge hangs on. It falls after `hold` seconds
+// over the edge, or at once if dragged deeper than `deep` x the pit's radius from the centre.
+export const EDGE = { hold: 0.7, deep: 0.5 };
 export const BRACE_MASS = 5;         // mass while bracing
 export const BRACE_TIME = 1.0;       // seconds
 export const BRACE_COOLDOWN = 1.5;   // seconds, counted after the brace ends
@@ -62,7 +65,7 @@ export const ROUNDS = [
   { god: 'ARES', theme: 'war', hint: 'he charges twice as often', twists: ['warcry'],
     pillars: sym([{ x: 330, y: 180, r: 32 }, { x: 330, y: 360, r: 32 }]),
     hazards: [{ x: 480, y: 270, r: 40 }, ...sym([{ x: 200, y: 270, r: 44 }])],
-    ...starts(420, 180), enemy: GOD() },
+    ...starts(420, 160), enemy: GOD() },
   { god: 'PERSEUS', theme: 'cave', hint: 'the statues circle, he charges often', twists: ['orbit', 'warcry'],
     pillars: sym([{ x: 310, y: 270, r: 30 }, { x: 480, y: 110, r: 30 }]),
     hazards: [{ x: 480, y: 270, r: 40 }, ...sym([{ x: 150, y: 100, r: 40 }])],
@@ -70,7 +73,7 @@ export const ROUNDS = [
   { god: 'KRATOS', theme: 'cliff', hint: 'cliff winds, and he binds the chain faster', twists: ['gusts', 'warcry'], shrinkRate: 9,
     pillars: sym([{ x: 300, y: 170, r: 36 }]),
     hazards: [{ x: 480, y: 270, r: 46 }, ...sym([{ x: 260, y: 420, r: 44 }])],
-    ...starts(380, 320), enemy: GOD() },
+    ...starts(420, 380), enemy: GOD() },
   { god: 'HERACLES', theme: 'swamp', hint: 'the swamp breathes, he charges often', twists: ['breathe', 'warcry'],
     pillars: [{ x: 480, y: 270, r: 34 }, ...sym([{ x: 200, y: 400, r: 32 }])],
     hazards: sym([{ x: 350, y: 190, r: 40 }, { x: 860, y: 110, r: 36 }]),
@@ -78,7 +81,7 @@ export const ROUNDS = [
   { god: 'ZEUS', theme: 'storm', hint: 'lightning strikes where it glows', twists: ['lightning', 'gusts'],
     pillars: sym([{ x: 330, y: 390, r: 32 }]),
     hazards: [{ x: 480, y: 270, r: 46 }, ...sym([{ x: 180, y: 120, r: 40 }])],
-    ...starts(400, 350), enemy: GOD() },
+    ...starts(420, 380), enemy: GOD() },
 ];
 
 // Arena twists
