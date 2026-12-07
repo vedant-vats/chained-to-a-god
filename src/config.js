@@ -16,9 +16,6 @@ export const ACCEL = 14;             // how fast you reach your walking speed (p
 export const MAX_SPEED = 700;       // px per second, yanks included
 export const BODY_RADIUS = 18;
 
-// Edge grab: a body whose centre slips over a pit's edge hangs on. It falls after `hold` seconds
-// over the edge, or at once if dragged deeper than `deep` x the pit's radius from the centre.
-export const EDGE = { hold: 0.7, deep: 0.5 };
 export const BRACE_MASS = 5;         // mass while bracing
 export const BRACE_TIME = 1.0;       // seconds
 export const BRACE_COOLDOWN = 1.5;   // seconds, counted after the brace ends

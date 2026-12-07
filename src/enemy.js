@@ -216,8 +216,6 @@ export function chooseEnemyMove(round) {
   const goal = pickGoal(round);
   round.aiGoal = goal;
   const ai = chargeState(round, goal);
-  // never break off to charge while the player hangs over a pit edge: finish the pull
-  if ((round.edge?.player ?? 0) > 0 && (ai.state === 'windup' || ai.state === 'approach')) { ai.state = 'normal'; ai.cd = 1; enemy.speedMult = 1; }
 
   let dir = { x: 0, y: 0 };
   if (ai.state === 'windup') {
@@ -258,19 +256,6 @@ export function chooseEnemyMove(round) {
   }
   // parked at its goal with a slack chain: back away from the player until the chain bites
   if (ai.state === 'normal' && goal && dist(enemy, goal) <= 8 && ropeLength(rope) < rope.maxLen - 2) dir = norm(enemy.x - round.player.x, enemy.y - round.player.y);
-
-  // edge grab: hanging on, climb straight out; the player hanging on, keep the chain taut and walk away
-  const hangingIn = def.hazards.find(h => (round.edge?.enemy ?? 0) > 0 && dist(h, enemy) < h.r);
-  if (hangingIn) dir = norm(enemy.x - hangingIn.x, enemy.y - hangingIn.y);
-  else if ((round.edge?.player ?? 0) > 0) {
-    // head for the far side of that pit, so the chain pulls the player across its centre
-    const P = round.player, pit = def.hazards.find(h => dist(h, P) < h.r);
-    // from the far side, walk away and drag them across; from the near side, stand still so the chain doesn't pull them out
-    if (pit) {
-      const farSide = (enemy.x - pit.x) * (pit.x - P.x) + (enemy.y - pit.y) * (pit.y - P.y) > 0;
-      dir = farSide ? norm(enemy.x - P.x, enemy.y - P.y) : { x: 0, y: 0 };
-    }
-  }
 
   // reading the player's dash: brace a moment after it starts (only enemies that can brace)
   if (round.player.dashT > 0 && ai.dashSeen === undefined) ai.dashSeen = DASH.enemyReact;

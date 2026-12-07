@@ -130,21 +130,3 @@ test('enemy target never sits inside a pillar', async () => {
   assert.ok(Math.hypot(g.x - 600, g.y - 270) >= 50, JSON.stringify(g));
 });
 
-test('hanging over a pit edge, the enemy climbs straight out', () => {
-  const r = createRound(base({ hazards: [{ x: 600, y: 270, r: 40 }], playerStart: { x: 300, y: 270 }, enemyStart: { x: 570, y: 270 } }));
-  r.edge.enemy = 0.2;
-  const m = chooseEnemyMove(r);
-  assert.ok(m.dir.x < -0.9, `climbs away from the pit centre, dir ${JSON.stringify(m.dir)}`);
-});
-
-test('when the player is hanging over an edge, the enemy keeps them there', () => {
-  // enemy on the far side of the pit: walk away, dragging the player across it
-  const r = createRound(base({ hazards: [{ x: 400, y: 270, r: 40 }], playerStart: { x: 380, y: 270 }, enemyStart: { x: 600, y: 270 } }));
-  r.edge.player = 0.2;
-  assert.ok(chooseEnemyMove(r).dir.x > 0.9);
-  // enemy on the near side: stand still instead of pulling the player back out
-  const r2 = createRound(base({ hazards: [{ x: 400, y: 270, r: 40 }], playerStart: { x: 420, y: 270 }, enemyStart: { x: 600, y: 270 } }));
-  r2.edge.player = 0.2;
-  const d = chooseEnemyMove(r2).dir;
-  assert.equal(Math.hypot(d.x, d.y), 0);
-});

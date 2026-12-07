@@ -201,37 +201,3 @@ test('startRound jumps to any round (the Olympus menu picks it)', () => {
   assert.equal(c.finished, false);
 });
 
-// Edge grab: slipping over the edge is not instant; you fall if you stay over it for EDGE.hold, or get dragged deep.
-import { EDGE } from '../src/config.js';
-const edgeDef = () => def({ playerStart: { x: 640, y: 270 }, enemyStart: { x: 765, y: 270 } }); // 35 px from a r40 pit's centre
-
-test('a body that slips just over the edge hangs on instead of falling', () => {
-  const r = createRound(edgeDef());
-  stepRound(r, still, { x: 0, y: 0 }, false);
-  assert.equal(r.result, null);
-  assert.ok(r.edge.enemy > 0);
-  assert.ok(r.events.some(e => e.type === 'edge' && e.who === 'enemy'));
-});
-
-test('hanging over the edge for EDGE.hold seconds is a fall', () => {
-  const r = createRound(edgeDef());
-  for (let t = 0; t < EDGE.hold + 0.1 && !r.result; t += 1 / 60) {
-    r.enemy.x = 765; r.enemy.y = 270;
-    stepRound(r, still, { x: 0, y: 0 }, false);
-  }
-  assert.equal(r.result, 'win');
-});
-
-test('climbing back out wears the hang off', () => {
-  const r = createRound(edgeDef());
-  for (let i = 0; i < 20; i++) { r.enemy.x = 765; stepRound(r, still, { x: 0, y: 0 }, false); }
-  for (let i = 0; i < 20; i++) { r.enemy.x = 700; stepRound(r, still, { x: 0, y: 0 }, false); }
-  assert.equal(r.edge.enemy, 0);
-  assert.equal(r.result, null);
-});
-
-test('dragged deep past the edge is an instant fall', () => {
-  const r = createRound(def({ playerStart: { x: 640, y: 270 }, enemyStart: { x: 790, y: 270 } })); // 10 px from the centre
-  stepRound(r, still, { x: 0, y: 0 }, false);
-  assert.equal(r.result, 'win');
-});
